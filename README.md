@@ -1,6 +1,6 @@
 # \[FNS\] GRIDWORX - Build Tools
 
-**v0.9.1 preview.** Symmetry to CoG and Home Grid are verified in-game
+**v0.10.0 preview.** Symmetry to CoG and Home Grid are verified in-game
 (single-player). An optional Pulsar Modern client
 plugin for Space Engineers 2 with precision construction helpers.
 
@@ -9,9 +9,13 @@ Grid)**, the center of the grid's block bounding box, in one click. It uses
 the same replicated symmetry call as the vanilla symmetry setup and writes
 nothing to disk.
 
-Requires **Pulsar Modern** and **SE2 4.0.0.3169**. Other game builds are
-disabled until validated. Windows is the release test platform; multiplayer is
-not yet validated.
+Requires **Pulsar Modern**. Build Tools is not tied to one game build. It was
+validated on **SE2 4.0.0.3169**, and on any other build it still loads. If a
+game update moved something a feature depends on, only that feature turns off,
+and the Build Tools screen and the SE2 log say which one. The screen header shows
+the running build. It runs on **Windows**, and on **Linux** under Steam Play
+(Proton) or natively wherever Pulsar runs; the plugin is managed code with no OS
+calls. Windows is the release test platform; multiplayer is not yet validated.
 
 v0.2 adds **Home Grid**. It moves the grid so its CoG (or CoM) sits at world
 0,0,0, squared to the world axes. Anything on its rotors, pistons, hinges and
@@ -28,12 +32,21 @@ v0.6 adds a live **asymmetry finder**.
 v0.7 adds a **grid info panel**, **plane nudge and presets**, **axis views**
 and **thrust balance**. That completes the original design backlog. See [docs/DESIGN.md](docs/DESIGN.md).
 
+v0.10 adds **Freeze grid**: make a grid static while you build so bumping it
+doesn't send it drifting off. It also drops the game-build pin and adds Linux
+(Proton) support.
+
 ## Install
 
 1. Install Pulsar from <https://github.com/SpaceGT/Pulsar/releases> and run Modern.
 2. Close SE2/Pulsar. Copy `FNSBuildTools.dll` and `FNSBuildTools.xml` into the
    existing `Modern/Local` directory under your Pulsar installation.
 3. Enable **FNSBuildTools** in your Pulsar profile and launch SE2.
+
+On Linux, use the same steps with the Pulsar install that launches SE2 through
+Steam Play. The `Modern/Local` folder sits under that Pulsar directory, and the
+settings file sits in Pulsar's configuration folder inside the Proton prefix.
+The Build Tools screen shows its full path.
 
 ## Use
 
@@ -176,6 +189,36 @@ set `"HomeClearanceCheck": false` in `settings.json`.
 Home Grid uses the game's admin teleport, which is checked on the server.
 Single-player works. On a server you need admin rights. 
 
+## Freeze grid (v0.10)
+
+With a block equipped, look at the grid and press `Ctrl+Alt+F10`. You can also
+use **Freeze / unfreeze grid** on the Build Tools screen, or **Freeze /
+unfreeze** in the radial menu's Grid sector. The grid becomes static on the
+spot and loses any drift, so walking into it, landing on it or ramming it with
+another ship doesn't move it. Press it again on the same grid to release it.
+**Unfreeze all** releases every grid you froze.
+
+- **Attached grids:** grids on its rotors, pistons and hinges are held too.
+  Its thrusters are off while it is frozen, as on a station.
+- **Building:** you can add and remove blocks freely. The game's "not anchored
+  to voxels" check, which normally turns a floating static grid back into a
+  ship, is skipped for grids you froze.
+- **Lifetime:** a freeze lasts until you release it or reload the world.
+  Build Tools keeps no list on disk. A world saved with a frozen grid loads
+  with that grid as the game decides, which for a floating grid means dynamic
+  again, at rest.
+- **Stations:** grids that are already static, such as stations and grids
+  anchored to voxels, are left alone. Build Tools only unfreezes grids that it
+  froze.
+- **Where it works:** single-player, or a game you host. The change is made on
+  the in-process server, the same way naming renames blocks. The grid info
+  panel shows "Frozen by Build Tools" for a frozen grid.
+
+If a game update changes the grid physics internals, Freeze falls back to a
+**brake**: it stops the grid ten times a second. That keeps it in place, but a
+hard bump can nudge it a few centimetres. The confirmation message says when
+brake mode is in use.
+
 ## Hotkeys
 
 Hotkeys work only while a block is equipped. A short message near the top of
@@ -188,6 +231,7 @@ the screen confirms each action.
 | `Ctrl+Alt+I` | Open the Build Tools screen |
 | `Ctrl+Alt+O` | Home Grid by CoG (Origin) |
 | `Ctrl+Alt+Shift+O` | Return the homed grid |
+| `Ctrl+Alt+F10` | Freeze / unfreeze the target grid |
 | `Ctrl+Shift+N` | Set all symmetry planes to CoR (Center of Room) |
 | `Ctrl+Alt+;` | Measure: mark the aimed block A, then B |
 | `Ctrl+Alt+Shift+;` | Measure: clear marks |
@@ -250,6 +294,13 @@ through a cell center. Both are exact. SE2 grid cells are 0.25 m.
 - [ ] Presets: save, apply to another grid, delete; survives a game restart.
 - [ ] Views: each of the six views frames the ship from the right side; Back from view returns you.
 - [ ] Thrust balance: a symmetric thruster layout reads balanced; adding one off-center thruster shows an offset.
+- [ ] Freeze: a drifting grid stops dead; walking into it, landing on it, and ramming it with a small ship do not move it.
+- [ ] Freeze: removing blocks, including near the first block placed, keeps it frozen; adding blocks too.
+- [ ] Freeze: a rotor/hinge subgrid stays held; thrusters do nothing; Unfreeze restores thrust and lets it move.
+- [ ] Freeze refuses on a station or a voxel-anchored grid, and Unfreeze never touches one.
+- [ ] Freeze, save, reload: the grid loads dynamic and at rest (confirms the freeze is session-only).
+- [ ] Build Tools loads on a game build other than 4.0.0.3169; the header shows "validated on 4.0.0.3169".
+- [ ] Linux (Proton): the plugin appears in Pulsar, loads, and the hotkeys work.
 - [ ] Not tested yet: a dedicated server or a multiplayer client.
 
 ## Development
@@ -260,7 +311,16 @@ Requires the installed game assemblies and .NET 10 SDK:
 .\build.ps1 -Game2Path 'path-to-your-SE2-Game2-directory'
 ```
 
-Runs the game-independent unit tests, then builds a Release DLL and package
+On Linux, with PowerShell 7 and the .NET 10 SDK, point it at the Steam Play
+install:
+
+```sh
+pwsh ./build.ps1 -Game2Path ~/.steam/steam/steamapps/common/SpaceEngineers2/Game2
+# or without PowerShell:
+dotnet build ClientPlugin/FNSBuildTools.csproj -c Release -p:Game2Path=$HOME/.steam/steam/steamapps/common/SpaceEngineers2/Game2
+```
+
+`build.ps1` runs the game-independent unit tests, then builds a Release DLL and package
 under `artifacts/`. Nothing is deployed or published automatically. Source is
 MIT licensed. See `THIRD-PARTY-NOTICES.md`.
 

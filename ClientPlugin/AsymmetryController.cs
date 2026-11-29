@@ -28,7 +28,7 @@ internal sealed class AsymmetryController : IDisposable
     private const int MaxDrawn = 300;
 
     private static readonly AccessTools.FieldRef<BlockPlacerEntityComponent, UI3DSessionComponent> Ui3d =
-        AccessTools.FieldRefAccess<BlockPlacerEntityComponent, UI3DSessionComponent>("_ui3D");
+        Reflect.FieldRef<BlockPlacerEntityComponent, UI3DSessionComponent>("_ui3D");
 
     private static readonly ColorSRGB ColorMissing = new(0xE0, 0x3C, 0x31, 0xFF);
     private static readonly ColorSRGB ColorGhost = new(0xE0, 0x3C, 0x31, 0x80);

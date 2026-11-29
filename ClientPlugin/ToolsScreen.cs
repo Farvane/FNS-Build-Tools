@@ -57,6 +57,9 @@ internal sealed class ToolsScreen : ScreenView
         home.Children.Add(LaterAction("Home grid (CoG)", (p, report) => p.Home.Home(useCenterOfMass: false, report)));
         home.Children.Add(LaterAction("Home grid (CoM)", (p, report) => p.Home.Home(useCenterOfMass: true, report)));
         home.Children.Add(LaterAction("Return grid", (p, report) => p.Home.Return(report)));
+        var freeze = new WrapPanel();
+        freeze.Children.Add(LaterAction("Freeze / unfreeze grid", (p, report) => p.Freeze.Toggle(report)));
+        freeze.Children.Add(LaterAction("Unfreeze all", (p, report) => p.Freeze.UnfreezeAll(report)));
         var nudge = new WrapPanel();
         nudge.Children.Add(PluginAction("Facing plane −1 cell", p => p.Symmetry.NudgeFacing(-2)));
         nudge.Children.Add(PluginAction("−½", p => p.Symmetry.NudgeFacing(-1)));
@@ -87,7 +90,7 @@ internal sealed class ToolsScreen : ScreenView
 
         var panel = new StackPanel { Margin = new Thickness(30), Spacing = 18 };
         panel.Children.Add(new TextBlock { Text = "[FNS] GRIDWORX - Build Tools", FontSize = 25, TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new TextBlock { Text = "v" + Plugin.Version + " preview • SE2 " + SymmetryController.SupportedBuild + " • Symmetry CoG/CoR • Home Grid • Measure • Asymmetry • Nudge/Presets • Views • Thrust • Naming", TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = "v" + Plugin.Version + " preview • " + SymmetryController.BuildNote + " • Symmetry CoG/CoR • Home Grid • Freeze • Measure • Asymmetry • Nudge/Presets • Views • Thrust • Naming", TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new TextBlock
         {
             Text = "With a block equipped, look at a grid, then open this screen. CoG is the center of the grid's block bounding box.",
@@ -116,6 +119,12 @@ internal sealed class ToolsScreen : ScreenView
             TextWrapping = TextWrapping.Wrap
         });
         panel.Children.Add(home);
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Freeze grid (Ctrl+Alt+F10): makes the target grid static so bumping it does not send it drifting off. Grids on its rotors, pistons and hinges are held too, and its thrusters are off while frozen. Press again to release. Freezing lasts until you release it or reload the world. Stations and grids anchored to voxels are left alone. Single-player or host only.",
+            TextWrapping = TextWrapping.Wrap
+        });
+        panel.Children.Add(freeze);
         panel.Children.Add(new TextBlock
         {
             Text = "Nudge: moves the symmetry plane of the axis you are looking along (+ is away from you). Hotkeys Ctrl+Alt+= / Ctrl+Alt+- (½ cell), add Shift for a whole cell.",
@@ -293,12 +302,29 @@ internal sealed class ToolsScreen : ScreenView
         base.OnDetachedFromVisualTree(e);
     }
 
+    private static string FreezeLine(Plugin plugin)
+    {
+        string? line = null;
+        try
+        {
+            plugin.Symmetry.RequireTarget(out var grid);
+            line = plugin.Freeze.Describe(grid);
+        }
+        catch (InvalidOperationException)
+        {
+            // No target grid: the status line already says why.
+        }
+        var others = plugin.Freeze.FrozenCount;
+        if (line is null && others > 0) line = others + " grid" + (others == 1 ? "" : "s") + " frozen";
+        return line is null ? "" : Environment.NewLine + "  " + line;
+    }
+
     private void Refresh()
     {
         if (DataContext is not ToolsScreenModel model) return;
         try
         {
-            _info.Text = model.Plugin.Symmetry.Info();
+            _info.Text = model.Plugin.Symmetry.Info() + FreezeLine(model.Plugin);
             _status.Text = model.Plugin.Symmetry.Status +
                 (model.Plugin.Asymmetry.Summary is { } asym ? Environment.NewLine + "Asymmetry finder (live): " + asym : "");
         }

@@ -17,7 +17,7 @@ namespace Farvane.BuildTools;
 internal sealed class ThrustController
 {
     private static readonly AccessTools.FieldRef<ThrusterComponent, CubeBlockComponent> Block =
-        AccessTools.FieldRefAccess<ThrusterComponent, CubeBlockComponent>("_cubeBlock");
+        Reflect.FieldRef<ThrusterComponent, CubeBlockComponent>("_cubeBlock");
 
     private readonly SymmetryController _context;
 

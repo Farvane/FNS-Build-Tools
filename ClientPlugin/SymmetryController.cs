@@ -22,14 +22,24 @@ internal sealed class SymmetryController : IDisposable
 {
     private const string Label = "[FNS Build Tools] ";
     internal const string OwnerId = "farvane.fns-build-tools";
-    internal const string SupportedBuild = "4.0.0.3169";
+    /// <summary>The SE2 build this release was tested on. Other builds run too; any hook a game update moved turns
+    /// off only the feature that needs it (see <see cref="Reflect"/>).</summary>
+    internal const string ValidatedBuild = "4.0.0.3169";
+
+    /// <summary>The running SE2 build (Game2.Simulation assembly version).</summary>
+    internal static readonly string GameBuild = typeof(GridPlacementTarget).Assembly.GetName().Version?.ToString() ?? "unknown";
+
+    /// <summary>"SE2 x (validated)" or "SE2 x (validated on y)" for status lines.</summary>
+    internal static string BuildNote => GameBuild == ValidatedBuild
+        ? "SE2 " + GameBuild + " (validated)"
+        : "SE2 " + GameBuild + " (validated on " + ValidatedBuild + ")";
 
     private static readonly AccessTools.FieldRef<BlockPlacerEntityComponent, WeakPlacementTarget> LastLookedAtGrid =
-        AccessTools.FieldRefAccess<BlockPlacerEntityComponent, WeakPlacementTarget>("_lastLookedAtGrid");
+        Reflect.FieldRef<BlockPlacerEntityComponent, WeakPlacementTarget>("_lastLookedAtGrid");
     private static readonly AccessTools.FieldRef<BlockPlacerEntityComponent, ClientPlayersSessionComponent> Players =
-        AccessTools.FieldRefAccess<BlockPlacerEntityComponent, ClientPlayersSessionComponent>("_players");
+        Reflect.FieldRef<BlockPlacerEntityComponent, ClientPlayersSessionComponent>("_players");
     private static readonly AccessTools.FieldRef<GridPlacementTarget, CubeGridComponent> TargetGrid =
-        AccessTools.FieldRefAccess<GridPlacementTarget, CubeGridComponent>("_grid");
+        Reflect.FieldRef<GridPlacementTarget, CubeGridComponent>("_grid");
 
     private static readonly SymmetryPlaneAxis[] Axes = { SymmetryPlaneAxis.X, SymmetryPlaneAxis.Y, SymmetryPlaneAxis.Z };
 
@@ -42,9 +52,13 @@ internal sealed class SymmetryController : IDisposable
     {
         try
         {
-            var version = typeof(GridPlacementTarget).Assembly.GetName().Version?.ToString();
-            if (version != SupportedBuild)
-                throw new InvalidOperationException("Supported SE2 build: " + SupportedBuild + "; found " + version);
+            // No build pin: every hook below is looked up by name and checked, so a game update that moves one
+            // reports exactly what is missing instead of the whole plugin refusing to load.
+            if (GameBuild != ValidatedBuild)
+                Log.Default.WriteLine(Label + "Running on SE2 " + GameBuild + "; this release was validated on " + ValidatedBuild + ".");
+            if (Reflect.IsMissing<BlockPlacerEntityComponent>("_lastLookedAtGrid") || Reflect.IsMissing<BlockPlacerEntityComponent>("_players")
+                || Reflect.IsMissing<GridPlacementTarget>("_grid"))
+                throw new InvalidOperationException("The block placer changed in SE2 " + GameBuild + "; grid tools are off until a Build Tools update");
             if (_instance is not null)
                 throw new InvalidOperationException("Another Build Tools instance is already running");
             var init = AccessTools.Method(typeof(BlockPlacerEntityComponent), "Init", Type.EmptyTypes)

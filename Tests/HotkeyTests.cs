@@ -91,6 +91,21 @@ public class HotkeyTests
     }
 
     [Fact]
+    public void Default_chords_are_unique()
+    {
+        var chords = HotkeyActions.Defaults.Values.Select(chord =>
+        {
+            Assert.True(Hotkey.TryParse(chord, out var hotkey, out _));
+            return hotkey.ToString();
+        }).ToList();
+        Assert.Equal(chords.Count, chords.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    [Fact]
+    public void Freeze_has_a_default_hotkey() =>
+        Assert.Equal("Ctrl+Alt+F10", new Settings().HotkeyFor(HotkeyActions.FreezeGrid));
+
+    [Fact]
     public void Clearance_check_defaults_on_and_can_be_disabled()
     {
         Assert.True(new Settings().HomeClearanceCheck);

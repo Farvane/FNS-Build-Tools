@@ -182,11 +182,50 @@ planes. Investigate reusing it.
 | v0.8.0 | **Smart Naming merged in** (selection, templates, rename preview; same code, namespace `Farvane.BuildTools`, `Diag` prefix changed). Smart Naming v0.3.0 is deprecated and creates no hooks. Naming hooks are independent of the symmetry hooks, with their own Harmony IDs. Unit tests for `NamingEngine`/`Templates` ported to xunit (60 pass). **Compiles against SE2 4.0.0.3169 (0 warnings). In-game: F selection verified (2026-11-18); rename of F and Control Panel selections verified (2026-11-19, see the server-rename row below); deprecation check dropped (the old plugin is retired).** Next: the handheld tool and radial menu, see [HANDHELD.md](HANDHELD.md). |
 | v0.9.0 | **Radial menu** (`Ctrl+Alt+F3`): seven sectors and inner rings, mouse-direction wedges (highlight under the pointer, click to pick, hub goes back or closes), each action closes the menu first. Optional **Studio lighting on/off** item, found by type name when FNS Studio Lighting is installed (`StudioLightingLink`). Layout math is unit tested (`RadialGeometry`, 70 tests pass). **Radial menu and Studio lighting toggle verified in-game (single-player, 2026-11-18).** Hold-to-open and Escape are not built. See [HANDHELD.md](HANDHELD.md). |
 | v0.9.1 | **Server-side rename** (`ServerRename`): the client may not set `FunctionalBlockComponent.DisplayName` (a sync property), and the Control Panel's own rename only works while the panel is open. F-selected client replicas are paired to server entities through the in-process `ReplayContext`; Control Panel rows are resolved through the server's secure-id table on each selection change, while the panel is still open. The write is posted to the in-process server with `PostInvoke`. Single-player and host only. **Verified in-game 2026-11-19:** 13 F-selected lights and 2 Control Panel lights renamed. |
+| v0.10.0 | **Freeze grid** (`FreezeController`, `Ctrl+Alt+F10`, Tools screen, radial Grid sector). See "Freeze grid" below. **No game-build pin:** `SymmetryController` logs the running build against `ValidatedBuild` (4.0.0.3169) instead of refusing, and every private-field lookup goes through `Reflect.FieldRef`, so a renamed field turns off only its feature. A throwing static initializer would stop the plugin loading. **Linux:** manifest `Platforms` is `Windows;Proton;Linux` (Pulsar reports `Proton` under Steam Play), and `build.ps1` builds paths portably and runs under pwsh. Package renamed from `-win-x64` because it is managed only. 72 unit tests pass. **Built; in-game test pending.** |
 | later | Features to be discussed; MP/admin validation |
 
 v0.1 comes first because it is the lowest-risk proof that the grid symmetry
 API can be driven from a client plugin. Home Grid moves entities, which is the
 riskiest part.
+
+## Freeze grid (v0.10.0)
+
+Purpose: while building in space, a bump from the player, a ship or a stray block shouldn't send the grid
+drifting off.
+
+**Engine facts (IL, SE2 4.0.0.3169):**
+- `GridPhysicsComponent.SetGridMotion(bool)`: `true` sets `GridMotionType = Motion.Static` (0) and clears
+  `RigidBodyData`, which zeroes the velocity. `false` sets Dynamic (2). `GridMotionType` is a replicated sync
+  property (`__InternalMotionTypeProperty.SyncPropertySet`), so it is set on the server. The only vanilla
+  caller is the anchoring test. There is no "convert to station" request, and `IGameServer` only has
+  `StopEntityMovement`.
+- `ConvertGridToDynamicWhenNotAnchoredComponent.RunAnchoringTest` sets a static grid dynamic when
+  `TryFindAnyAnchoringPoint` finds no voxel. It runs from `OnAddedToScene` (world load),
+  `OnBlocksChanged` (a removed block whose AABB, inflated by 2 m, contains `_anchoringPosition`, which stays
+  at grid-local 0,0,0 when no anchor was ever found), and the anchoring voxel's change and removal handlers.
+  It is gated by `IsAnchoringTestNeeded` (static && `StaticGridsOverridesComponent.GridsNeedSupport`, which
+  defaults to true and has no setter callers) and skipped above `MaxBlocksToTest` (100000).
+- Thrust is disabled for grids connected to a static grid (`ThrustComponent…CheckIfConnectedToStaticEntity`).
+
+**Implementation:**
+- The client replica of the looked-at grid is paired to its server entity through the in-process
+  `ReplayContext`, and a job is posted with `PostInvoke`. These are the same helpers as the server rename,
+  now `internal` in `ServerRename`. On the server the job calls `SetGridMotion(true)` and records the server
+  `GridPhysicsComponent` in a `ConditionalWeakTable`, which is weak and thread-safe because the hooks run on
+  the server thread.
+- Harmony prefixes skip `OnBlocksChanged`, `OnAnchoringVoxelChanged`, `OnAnchoringVoxelEntityRemoved` and
+  `RunAnchoringTest` for recorded grids. `IsAnchoringTestNeeded` returns false for them too. The entry
+  points are patched as well as the getter because the getter is small enough for the JIT to inline, and
+  the entry points are reached through delegates.
+- Grids that are already static are refused, and only grids recorded here can be unfrozen. A station or a
+  voxel-anchored grid is never made dynamic.
+- Session only: nothing is written. A saved frozen grid is re-tested on load and, if floating, loads dynamic
+  at rest. This is still to be confirmed in-game.
+- Types are found by simple name (the namespace is `…CubeGrids.Physicss`) and members by name. Pulsar compiles
+  the source on the player's machine, so no compile-time reference to these internals is made. If any are
+  missing, Freeze uses a **brake** instead: `IGameServer.StopEntityMovement` every 100 ms from a
+  `DispatcherTimer`.
 
 ## Controls
 

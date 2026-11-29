@@ -29,9 +29,9 @@ internal sealed class WorldSelection : IDisposable
     private static readonly ColorSRGB SelectedColor = new(35, 210, 255, 255);
     private static readonly ColorSRGB BehindColor = new(35, 210, 255, 90);
     private static readonly AccessTools.FieldRef<GridPlacementTarget, CubeGridComponent> TargetGrid =
-        AccessTools.FieldRefAccess<GridPlacementTarget, CubeGridComponent>("_grid");
+        Reflect.FieldRef<GridPlacementTarget, CubeGridComponent>("_grid");
     private static readonly AccessTools.FieldRef<BlockPlacerEntityComponent, UI3DSessionComponent> Ui3d =
-        AccessTools.FieldRefAccess<BlockPlacerEntityComponent, UI3DSessionComponent>("_ui3D");
+        Reflect.FieldRef<BlockPlacerEntityComponent, UI3DSessionComponent>("_ui3D");
 
     private readonly Harmony _harmony = new(HarmonyId);
     private readonly Action _openScreen;

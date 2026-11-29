@@ -16,7 +16,7 @@ namespace Farvane.BuildTools;
 public sealed class Plugin : IPlugin, IDisposable
 {
     public const string Name = "FNSBuildTools";
-    internal const string Version = "0.9.1";
+    internal const string Version = "0.10.0";
     private const string Label = "[FNS Build Tools] ";
     private static readonly int[] All = { 0, 1, 2 };
 
@@ -27,6 +27,7 @@ public sealed class Plugin : IPlugin, IDisposable
 
     internal SymmetryController Symmetry { get; } = new();
     internal HomeController Home { get; }
+    internal FreezeController Freeze { get; }
     internal MeasureController Measure { get; }
     internal AsymmetryController Asymmetry { get; }
     internal ThrustController Thrust { get; }
@@ -40,6 +41,7 @@ public sealed class Plugin : IPlugin, IDisposable
     public Plugin()
     {
         Home = new HomeController(Symmetry);
+        Freeze = new FreezeController(Symmetry);
         Measure = new MeasureController(Symmetry);
         Asymmetry = new AsymmetryController(Symmetry);
         Thrust = new ThrustController(Symmetry);
@@ -92,6 +94,7 @@ public sealed class Plugin : IPlugin, IDisposable
                     [HotkeyActions.OpenBuildTools] = OpenConfigDialog,
                     [HotkeyActions.HomeGrid] = () => ToastLater(report => Home.Home(useCenterOfMass: false, report)),
                     [HotkeyActions.ReturnGrid] = () => ToastLater(Home.Return),
+                    [HotkeyActions.FreezeGrid] = () => ToastLater(Freeze.Toggle),
                     [HotkeyActions.OpenRadial] = OpenRadialScreen,
                 });
             // Start only once a world is running; see HotkeyController._timer for why.
@@ -263,6 +266,7 @@ public sealed class Plugin : IPlugin, IDisposable
         _worldSelection?.Dispose();
         _selection?.Dispose();
         Measure.Dispose();
+        Freeze.Dispose();
         Asymmetry.Dispose();
         Symmetry.Dispose();
     }

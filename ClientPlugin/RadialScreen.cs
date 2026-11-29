@@ -73,6 +73,7 @@ internal sealed class RadialScreen : ScreenView
             new("Home grid (CoG)", p => p.RunLater((x, report) => x.Home.Home(useCenterOfMass: false, report))),
             new("Home grid (CoM)", p => p.RunLater((x, report) => x.Home.Home(useCenterOfMass: true, report))),
             new("Return grid", p => p.RunLater((x, report) => x.Home.Return(report))),
+            new("Freeze / unfreeze", p => p.RunLater((x, report) => x.Freeze.Toggle(report))),
             new("Thrust balance", p => p.RunSync(x => x.Thrust.Report())),
         }),
         new("Nudge", _ => new RadialItem[]

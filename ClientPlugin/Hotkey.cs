@@ -74,6 +74,7 @@ public static class HotkeyActions
     public const string OpenBuildTools = "OpenBuildTools";
     public const string HomeGrid = "HomeGrid";
     public const string ReturnGrid = "ReturnGrid";
+    public const string FreezeGrid = "FreezeGrid";
     public const string OpenRadial = "OpenRadial";
     public const string SymmetryToCoR = "SymmetryToCoR";
     public const string MeasureMark = "MeasureMark";
@@ -97,6 +98,8 @@ public static class HotkeyActions
         [OpenBuildTools] = "Ctrl+Alt+I",
         [HomeGrid] = "Ctrl+Alt+O",
         [ReturnGrid] = "Ctrl+Alt+Shift+O",
+        // Freeze grid toggle: F10 is not in the vanilla-bound snapshot either.
+        [FreezeGrid] = "Ctrl+Alt+F10",
         // Radial menu: F3 is not in the vanilla-bound snapshot (Tests/HotkeyTests.cs). Hold-to-open is not built yet.
         [OpenRadial] = "Ctrl+Alt+F3",
         [SymmetryToCoR] = "Ctrl+Shift+N",

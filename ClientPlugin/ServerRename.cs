@@ -72,7 +72,7 @@ internal static class ServerRename
 
     private static readonly TimeSpan CheckDelay = TimeSpan.FromSeconds(1.5);
 
-    private static bool Available => ReplicationType is not null && SceneContextType is not null && SceneSessionComponent is not null
+    internal static bool Available => ReplicationType is not null && SceneContextType is not null && SceneSessionComponent is not null
         && IsServer is not null && Replay is not null && PostInvoke is not null && TranslateLocalToRemote is not null && TranslateRemoteToLocal is not null;
 
     /// <summary>
@@ -120,14 +120,15 @@ internal static class ServerRename
         return "Renaming " + jobs.Count + " block(s)…";
     }
 
-    private static void Post(object replication, object job)
+    /// <summary>Runs <paramref name="job"/>'s public <c>Run&lt;TContext&gt;(TContext)</c> on the in-process server thread.</summary>
+    internal static void Post(object replication, object job)
     {
         var run = job.GetType().GetMethod("Run")!.MakeGenericMethod(SceneContextType!);
         var action = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(SceneContextType!), job, run);
         PostInvoke!.Invoke(replication, new object[] { action });
     }
 
-    private static Entity ServerEntityOf(object replay, Entity client)
+    internal static Entity ServerEntityOf(object replay, Entity client)
     {
         try
         {
@@ -149,13 +150,31 @@ internal static class ServerRename
     }
 
     /// <summary>The client replica of a server entity, for the follow-up check only (null when unpaired).</summary>
-    private static Entity? ClientEntityOf(object replay, Entity server)
+    internal static Entity? ClientEntityOf(object replay, Entity server)
     {
         try { return TranslateRemoteToLocal!.Invoke(replay, new object[] { server }) as Entity; }
         catch (TargetInvocationException) { return null; }
     }
 
     /// <summary>After replication, confirms the client replicas show the new names and logs the result.</summary>
+    /// <summary>
+    /// The client half of the in-process replication for <paramref name="session"/> (a client session) and its replay
+    /// context, which maps client replicas to server entities. Throws <see cref="InvalidOperationException"/> with a
+    /// player-facing reason when there is no in-process server (dedicated server or joined game).
+    /// </summary>
+    internal static (object Replication, object Replay) ClientReplication(Session session, string feature)
+    {
+        if (!Available)
+            throw new InvalidOperationException("The in-process replication API changed in SE2 " + SymmetryController.GameBuild + "; " + feature + " is unavailable");
+        var replication = session.TryGet(ReplicationType!)
+            ?? throw new InvalidOperationException(feature + " needs single-player or a game you host");
+        if ((bool)IsServer!.Invoke(replication, null)!)
+            throw new InvalidOperationException(feature + " must start from the client side; this is unsupported");
+        var replay = Replay!.Invoke(replication, null)
+            ?? throw new InvalidOperationException("The in-process replication context is unavailable; " + feature + " needs single-player or a game you host");
+        return (replication, replay);
+    }
+
     private static void ScheduleCheck(IReadOnlyList<Job> jobs)
     {
         var checkable = jobs.Where(job => job.Client is not null).ToList();

@@ -44,7 +44,7 @@ internal sealed class HomeController
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(3);
 
     private static readonly AccessTools.FieldRef<GridIdSessionComponent, Dictionary<Entity, int>> GridIds =
-        AccessTools.FieldRefAccess<GridIdSessionComponent, Dictionary<Entity, int>>("_gridIds");
+        Reflect.FieldRef<GridIdSessionComponent, Dictionary<Entity, int>>("_gridIds");
 
     private readonly SymmetryController _context;
     private List<Saved>? _undo;
@@ -254,7 +254,7 @@ internal sealed class HomeController
     private static void CheckClearance(Group group, IReadOnlyList<Move> plan)
     {
         var registry = group.Grid.TryGetSession<GridIdSessionComponent>();
-        if (registry is null)
+        if (registry is null || Reflect.IsMissing<GridIdSessionComponent>("_gridIds"))
         {
             Log.Default.WriteLine("[FNS Build Tools] Clearance check skipped: grid registry unavailable");
             return;

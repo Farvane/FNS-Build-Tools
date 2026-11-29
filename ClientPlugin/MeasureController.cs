@@ -31,7 +31,7 @@ internal sealed class MeasureController : IDisposable
     private static readonly TimeSpan ClearProbeLifetime = TimeSpan.FromSeconds(10);
 
     private static readonly AccessTools.FieldRef<BlockPlacerEntityComponent, UI3DSessionComponent> Ui3d =
-        AccessTools.FieldRefAccess<BlockPlacerEntityComponent, UI3DSessionComponent>("_ui3D");
+        Reflect.FieldRef<BlockPlacerEntityComponent, UI3DSessionComponent>("_ui3D");
 
     // FNS palette: green A, blue B, OPC orange for clearance, near-white text.
     private static readonly ColorSRGB ColorA = new(0x42, 0xB7, 0x7B, 0xFF);
