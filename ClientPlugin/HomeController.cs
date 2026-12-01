@@ -15,6 +15,7 @@ using Keen.VRage.DCS.Components;
 using Keen.VRage.Library.Diagnostics;
 using Keen.VRage.Library.Mathematics;
 using Keen.VRage.Library.Utils;
+using Keen.VRage.Multiplayer.NetworkStories;
 using Keen.VRage.Physics.Data;
 
 namespace Farvane.BuildTools;
@@ -31,7 +32,9 @@ namespace Farvane.BuildTools;
 ///   4. stop the group again so it arrives at rest.
 /// The previous pose is kept for Return.
 /// No C# async here: Game2.Client defines its own AsyncVoidMethodBuilder and
-/// NetworkStory.Task is the game's task type, so progress is polled on the UI thread.
+/// NetworkStory.Task is the game's task type, so progress is polled on the UI thread. Every
+/// story's result is read (or the story is SkipWait-ed on timeout): a faulted pooled task keeps
+/// its exception until someone reads it.
 /// Call from the UI thread (screen buttons and hotkeys both run there).
 /// </summary>
 internal sealed class HomeController
@@ -335,12 +338,15 @@ internal sealed class HomeController
                 if (!timedOut && stories.Any(s => !s.Task.IsCompleted)) return;
                 if (timedOut)
                 {
+                    Release(stories);
                     message = "No reply from the server after " + ServerTimeout.TotalSeconds +
                         " s. Check where the grid is; Return may not apply";
                 }
                 else
                 {
-                    var failure = stories.Select(s => s.Task.GetAwaiter().GetExceptionResult()).FirstOrDefault(e => e is not null);
+                    // Read every verdict (ToList), not only up to the first failure.
+                    var failure = stories.Select(s => s.Task.GetAwaiter().GetExceptionResult()).ToList()
+                        .FirstOrDefault(e => e is not null);
                     if (failure is null) message = onSuccess();
                     else
                     {
@@ -360,6 +366,23 @@ internal sealed class HomeController
             report(message);
         };
         timer.Start();
+    }
+
+    // Timed out: read what finished, and declare that nobody will wait for the rest.
+    private static void Release(List<NetworkStory> stories)
+    {
+        foreach (var story in stories)
+        {
+            try
+            {
+                if (story.Task.IsCompleted) _ = story.Task.GetAwaiter().GetExceptionResult();
+                else story.SkipWait();
+            }
+            catch (Exception error)
+            {
+                Log.Default.WriteLine("[FNS Build Tools] Could not release a move request: " + error.Message);
+            }
+        }
     }
 
     private static double Distance(WorldTransform a, WorldTransform b) => Length(a.Position - b.Position);
