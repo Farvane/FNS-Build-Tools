@@ -53,7 +53,12 @@ internal static class ConveyorAnalysis
     internal const int OtherBlock = -2;
 
     public static PortVerdict[] Classify(IReadOnlyList<ConveyorBlock> blocks, IReadOnlyList<ConveyorPort> ports,
-        Func<int, int, int, int> occupant)
+        Func<int, int, int, int> occupant) => Classify(blocks, ports, occupant, out _);
+
+    /// <summary>As <see cref="Classify(IReadOnlyList{ConveyorBlock}, IReadOnlyList{ConveyorPort}, Func{int, int, int, int})"/>;
+    /// <paramref name="partners"/> holds each port's paired port index, or -1.</summary>
+    public static PortVerdict[] Classify(IReadOnlyList<ConveyorBlock> blocks, IReadOnlyList<ConveyorPort> ports,
+        Func<int, int, int, int> occupant, out int[] partners)
     {
         var buckets = new Dictionary<(int, int, int), List<int>>();
         for (var i = 0; i < ports.Count; i++)
@@ -65,6 +70,7 @@ internal static class ConveyorAnalysis
 
         var partner = new int[ports.Count];
         for (var i = 0; i < ports.Count; i++) partner[i] = Nearest(i, ports, buckets, PairTolerance, _ => true);
+        partners = partner;
 
         var verdicts = new PortVerdict[ports.Count];
         for (var i = 0; i < ports.Count; i++)
@@ -114,6 +120,62 @@ internal static class ConveyorAnalysis
         p[axis] = side > 0 ? hi[axis] + CellSize / 2 : lo[axis] - CellSize / 2;
         var cell = CellOf(p[0], p[1], p[2]);
         return (cell.X, cell.Y, cell.Z);
+    }
+
+    /// <summary>
+    /// Block-to-block links: two blocks whose ports pair and that the game put on one network (or through a
+    /// mechanical block). Each link once, lower index first.
+    /// </summary>
+    public static List<(int A, int B)> Links(IReadOnlyList<ConveyorBlock> blocks, IReadOnlyList<ConveyorPort> ports,
+        IReadOnlyList<PortVerdict> verdicts, IReadOnlyList<int> partners)
+    {
+        var links = new HashSet<(int, int)>();
+        for (var i = 0; i < ports.Count; i++)
+        {
+            if (partners[i] < 0 || verdicts[i].State != PortState.Linked) continue;
+            var a = ports[i].Block;
+            var b = ports[partners[i]].Block;
+            if (a != b) links.Add(a < b ? (a, b) : (b, a));
+        }
+        return links.ToList();
+    }
+
+    /// <summary>Shortest chain of blocks from <paramref name="from"/> to <paramref name="to"/> over
+    /// <paramref name="links"/>, both ends included; null when they are not connected.</summary>
+    public static List<int>? Route(int blockCount, IEnumerable<(int A, int B)> links, int from, int to)
+    {
+        if (from == to) return new List<int> { from };
+        var next = new List<int>[blockCount];
+        foreach (var (a, b) in links)
+        {
+            (next[a] ??= new List<int>()).Add(b);
+            (next[b] ??= new List<int>()).Add(a);
+        }
+        var previous = new int[blockCount];
+        Array.Fill(previous, -1);
+        previous[from] = from;
+        var queue = new Queue<int>();
+        queue.Enqueue(from);
+        while (queue.Count > 0)
+        {
+            var at = queue.Dequeue();
+            if (next[at] is null) continue;
+            foreach (var n in next[at])
+            {
+                if (previous[n] >= 0) continue;
+                previous[n] = at;
+                if (n == to)
+                {
+                    var path = new List<int> { to };
+                    for (var k = at; k != from; k = previous[k]) path.Add(k);
+                    path.Add(from);
+                    path.Reverse();
+                    return path;
+                }
+                queue.Enqueue(n);
+            }
+        }
+        return null;
     }
 
     public static (int X, int Y, int Z) CellOf(float x, float y, float z) =>

@@ -139,3 +139,27 @@ public class ConveyorAnalysisTests
             ConveyorAnalysis.Summarize(blocks, new[] { new PortVerdict(0, PortState.Linked, 0, 0, 0) }));
     }
 }
+
+public class ConveyorRouteTests
+{
+    [Fact]
+    public void RouteFollowsShortestChain()
+    {
+        var links = new[] { (0, 1), (1, 2), (2, 3), (0, 4), (4, 3) };
+        Assert.Equal(new[] { 0, 4, 3 }, ConveyorAnalysis.Route(5, links, 0, 3));
+    }
+
+    [Fact]
+    public void DisconnectedBlocksHaveNoRoute() =>
+        Assert.Null(ConveyorAnalysis.Route(4, new[] { (0, 1), (2, 3) }, 0, 3));
+
+    [Fact]
+    public void LinksComeFromLinkedPairsOnly()
+    {
+        var blocks = new[] { new ConveyorBlock(1, true, false, false, 0, 0, 0, 3, 3, 3), new ConveyorBlock(1, true, false, false, 4, 0, 0, 7, 3, 3),
+            new ConveyorBlock(2, true, false, false, 8, 0, 0, 11, 3, 3) };
+        var ports = new[] { new ConveyorPort(0, 1f, 0.5f, 0.5f), new ConveyorPort(1, 1f, 0.5f, 0.5f), new ConveyorPort(1, 2f, 0.5f, 0.5f), new ConveyorPort(2, 2f, 0.5f, 0.5f) };
+        var verdicts = ConveyorAnalysis.Classify(blocks, ports, (_, _, _) => ConveyorAnalysis.Empty, out var partners);
+        Assert.Equal(new[] { (0, 1) }, ConveyorAnalysis.Links(blocks, ports, verdicts, partners));
+    }
+}

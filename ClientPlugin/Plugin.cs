@@ -30,7 +30,8 @@ public sealed class Plugin : IPlugin, IDisposable
     internal FreezeController Freeze { get; }
     internal MeasureController Measure { get; }
     internal AsymmetryController Asymmetry { get; }
-    internal ConveyorViewController Conveyors { get; private set; } = null!;
+    internal OverlayController Overlays { get; private set; } = null!;
+    internal InspectTools Inspect { get; private set; } = null!;
     internal ThrustController Thrust { get; }
     internal HotkeyController? Hotkeys { get; }
     internal string? SettingsFile { get; }
@@ -73,7 +74,8 @@ public sealed class Plugin : IPlugin, IDisposable
         }
         _settings = settings;
         Home.ClearanceCheck = settings.HomeClearanceCheck;
-        Conveyors = new ConveyorViewController(Symmetry, settings.GhostOpacity);
+        Overlays = new OverlayController(Symmetry, settings.GhostOpacity);
+        Inspect = new InspectTools(Overlays, Symmetry);
         if (!Symmetry.IsSupported) return;
         try
         {
@@ -89,7 +91,7 @@ public sealed class Plugin : IPlugin, IDisposable
                     [HotkeyActions.ClearWidth] = () => Toast(Measure.ClearWidthHere),
                     [HotkeyActions.CenterlineReadout] = () => Toast(Measure.ToggleReadout),
                     [HotkeyActions.FindAsymmetry] = () => Toast(Asymmetry.Toggle),
-                    [HotkeyActions.ConveyorView] = () => Toast(Conveyors.Toggle),
+                    [HotkeyActions.ConveyorView] = () => Toast(Inspect.ToggleConveyor),
                     [HotkeyActions.NudgeAway] = () => Toast(() => Symmetry.NudgeFacing(1)),
                     [HotkeyActions.NudgeToward] = () => Toast(() => Symmetry.NudgeFacing(-1)),
                     [HotkeyActions.NudgeAwayCell] = () => Toast(() => Symmetry.NudgeFacing(2)),
@@ -140,8 +142,8 @@ public sealed class Plugin : IPlugin, IDisposable
     /// <summary>Sets the conveyor view's ghost opacity (live) and saves it.</summary>
     internal void SetGhostOpacity(float opacity)
     {
-        Conveyors.Opacity = opacity;
-        if (SettingsFile is not null) StoreSettings(s => s.GhostOpacity = Conveyors.Opacity);
+        Overlays.Opacity = opacity;
+        if (SettingsFile is not null) StoreSettings(s => s.GhostOpacity = Overlays.Opacity);
     }
 
     private void StoreSettings(Action<Settings> change)
@@ -279,7 +281,7 @@ public sealed class Plugin : IPlugin, IDisposable
         Measure.Dispose();
         Freeze.Dispose();
         Asymmetry.Dispose();
-        Conveyors?.Dispose();
+        Overlays?.Dispose();
         Symmetry.Dispose();
     }
 }

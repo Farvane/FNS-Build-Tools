@@ -55,7 +55,7 @@ internal sealed class ToolsScreen : ScreenView
         measure.Children.Add(PluginAction("Clear marks", p => p.Measure.ClearMarks()));
         measure.Children.Add(PluginAction("Asymmetry finder (toggle)", p => p.Asymmetry.Toggle()));
         var conveyors = new WrapPanel();
-        conveyors.Children.Add(PluginAction("Conveyor view (toggle)", p => p.Conveyors.Toggle()));
+        conveyors.Children.Add(PluginAction("Conveyor view (toggle)", p => p.Inspect.ToggleConveyor()));
         var opacityRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         opacityRow.Children.Add(new TextBlock { Text = "Ghost opacity (%)", VerticalAlignment = VerticalAlignment.Center, Width = 150 });
         opacityRow.Children.Add(_ghostOpacity);
@@ -64,8 +64,8 @@ internal sealed class ToolsScreen : ScreenView
         {
             if (args.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty || _loadingOpacity || DataContext is not ToolsScreenModel m) return;
             // The slider template re-sets its value after loading; only a real change counts.
-            if (Math.Abs(_ghostOpacity.Value - m.Plugin.Conveyors.Opacity * 100) < 0.5) return;
-            m.Plugin.Conveyors.Opacity = (float)(_ghostOpacity.Value / 100);
+            if (Math.Abs(_ghostOpacity.Value - m.Plugin.Overlays.Opacity * 100) < 0.5) return;
+            m.Plugin.Overlays.Opacity = (float)(_ghostOpacity.Value / 100);
             _opacitySave.Stop();
             _opacitySave.Start();
         };
@@ -330,7 +330,7 @@ internal sealed class ToolsScreen : ScreenView
             _hotkeys.Text = lines;
             RebuildPresets(model.Plugin);
             _loadingOpacity = true;
-            _ghostOpacity.Value = Math.Round(model.Plugin.Conveyors.Opacity * 100);
+            _ghostOpacity.Value = Math.Round(model.Plugin.Overlays.Opacity * 100);
             _loadingOpacity = false;
         }
         Refresh();
@@ -380,7 +380,7 @@ internal sealed class ToolsScreen : ScreenView
             _info.Text = model.Plugin.Symmetry.Info() + FreezeLine(model.Plugin);
             _status.Text = model.Plugin.Symmetry.Status +
                 (model.Plugin.Asymmetry.Summary is { } asym ? Environment.NewLine + "Asymmetry finder (live): " + asym : "") +
-                (model.Plugin.Conveyors.Summary is { } conv ? Environment.NewLine + "Conveyor view (live): " + conv : "");
+                (model.Plugin.Overlays.Summary is { } overlay ? Environment.NewLine + overlay : "");
         }
         catch (Exception error)
         {
