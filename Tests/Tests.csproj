@@ -23,6 +23,7 @@
     <Compile Include="../ClientPlugin/BlockFilter.cs" Link="BlockFilter.cs" />
     <Compile Include="../ClientPlugin/SplitAnalysis.cs" Link="SplitAnalysis.cs" />
     <Compile Include="../ClientPlugin/MirrorMath.cs" Link="MirrorMath.cs" />
+    <Compile Include="../ClientPlugin/GridStats.cs" Link="GridStats.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
