@@ -227,6 +227,43 @@ drifting off.
   missing, Freeze uses a **brake** instead: `IGameServer.StopEntityMovement` every 100 ms from a
   `DispatcherTimer`.
 
+## Section view and conveyor view (planned)
+
+Owner decisions (2026-12-04): the section cut hides **whole blocks**; the conveyor
+view shows every other block as a **ghost**; ghost opacity is a **live slider**.
+
+### Render spike (SE2 4.0.0.3169, 2026-12-04, se-mcp on FNS Lookdev Bench)
+
+| Question | Result |
+| --- | --- |
+| Ghost a functional block | `BlockRenderComponent._renderer.FullRenderModel.SetOpacity(f)`: works, dithered see-through |
+| Change opacity again later | Yes, any time (0.25 → 0.6 → 1 tested): the slider just re-sends the value |
+| Hide a functional block | `SetRenderFlagsState(Visible, false)`; `true` restores |
+| Armour | Not per block: one `ArmorRenderComponent` per grid, meshed in 32-cell (8 m) `ArmorRenderSector`s. Opacity and Visible work per sector |
+
+All of it is client-only rendering: nothing replicates, nothing is saved, collision is unchanged.
+
+### Conveyor view
+
+- Ghost layer: every armour sector, plus every functional block that is not a conveyor
+  or conveyor-connected, at the slider's opacity (default 25 %). Armour can ghost as a
+  whole because all armour is "not conveyor". Conveyors and blocks with a
+  `ConveyorComponent` stay solid.
+- Network colours: one colour per `ConveyorSubgraph` through `IHighlightable.AddHighlight`
+  on `BlockRenderComponent` (to verify). Orphans: a conveyor block outside the largest network.
+- Port checks from the model's `Conveyor*` dummies: connected (green), facing a block with
+  no matching port (red, near miss), open end (grey).
+- **Ghost opacity slider** (0-100 %, live) on the Tools screen, saved in settings.json.
+
+### Section view
+
+- Functional blocks: hide whole blocks past the plane with the Visible flag.
+- Armour: a sector straddles the plane, so per-block cuts need the armour mesher to skip
+  cut cells (filter its geometry input and re-mesh the affected sectors). Next research
+  step: the input to `ArmorRenderSector.ProcessGeometry` and how to trigger a re-mesh.
+  Fallback: hide sectors wholly past the plane and ghost the straddling ones (8 m steps).
+- Slab mode (two planes), plane from the camera-facing axis like plane nudge, ±1 cell.
+
 ## Controls
 
 Implemented in v0.1.1. A Harmony postfix on `BlockPlacerEntityComponent.BlockPlacerActive`,
