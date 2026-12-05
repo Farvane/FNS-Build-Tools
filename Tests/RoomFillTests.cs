@@ -84,3 +84,36 @@ public class RoomFillTests
         Assert.Equal(new[] { 0, 2 }, RoomFill.CorridorAxes(room));
     }
 }
+
+public class LeakFinderTests
+{
+    // A 7x7x7 box of walls (cells 0..6) with a hollow interior 1..5; optional hole in the +X wall at (6,3,3).
+    private static Func<int, int, int, bool> Box(bool hole) => (x, y, z) =>
+    {
+        var wall = x is 0 or 6 || y is 0 or 6 || z is 0 or 6;
+        var inBounds = x is >= 0 and <= 6 && y is >= 0 and <= 6 && z is >= 0 and <= 6;
+        if (!inBounds) return true;
+        if (hole && x == 6 && y == 3 && z == 3) return true;
+        return !wall;
+    };
+
+    [Fact]
+    public void SealedRoomHasNoLeak()
+    {
+        var r = RoomFill.FindLeak((3, 3, 3), (0, 0, 0), (6, 6, 6), Box(false), 10000);
+        Assert.Equal(RoomStatus.Enclosed, r.Status);
+    }
+
+    [Fact]
+    public void LeakPathGoesThroughTheHole()
+    {
+        var r = RoomFill.FindLeak((3, 3, 3), (0, 0, 0), (6, 6, 6), Box(true), 10000);
+        Assert.Equal(RoomStatus.Open, r.Status);
+        Assert.Equal((3, 3, 3), r.Path[0]);
+        Assert.Contains((6, 3, 3), r.Path);
+        Assert.Equal(7, r.Path[^1].X); // reached the shell outside
+        Assert.True(r.Gap >= 0);
+        // The hole cell is ringed by wall on all 8 sides.
+        Assert.Equal((6, 3, 3), r.Path[r.Gap]);
+    }
+}
