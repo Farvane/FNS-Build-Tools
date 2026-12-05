@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 
@@ -20,13 +21,33 @@ internal static class StudioLightingLink
     internal static bool Enabled =>
         (bool)(AccessTools.Property(BridgeType!, "Enabled")!.GetValue(null) ?? false);
 
+    /// <summary>Studio Lighting 1.1+ exposes presets; 1.0 has only the on/off switch.</summary>
+    internal static bool PresetsAvailable =>
+        Installed && AccessTools.Property(BridgeType!, "PresetNames") is not null && AccessTools.Method(BridgeType!, "ApplyPreset") is not null;
+
+    /// <summary>Built-in presets first, then the player's saved ones. Empty without preset support.</summary>
+    internal static IReadOnlyList<string> PresetNames =>
+        PresetsAvailable ? (string[]?)AccessTools.Property(BridgeType!, "PresetNames")!.GetValue(null) ?? Array.Empty<string>() : Array.Empty<string>();
+
+    /// <summary>Loads a preset and turns studio lighting on; returns its status text.</summary>
+    internal static string ApplyPreset(string name)
+    {
+        if (!PresetsAvailable) throw new InvalidOperationException("This FNS Studio Lighting version has no presets.");
+        return Call("ApplyPreset", new object[] { name }) ?? name;
+    }
+
     /// <summary>Toggles studio lighting; returns its status text. Failures become InvalidOperationException for the UI.</summary>
     internal static string Toggle()
     {
         if (!Installed) throw new InvalidOperationException("FNS Studio Lighting is not installed.");
+        return Call("Toggle", null) ?? "Studio lighting toggled.";
+    }
+
+    private static string? Call(string method, object[]? args)
+    {
         try
         {
-            return (string?)AccessTools.Method(BridgeType!, "Toggle")!.Invoke(null, null) ?? "Studio lighting toggled.";
+            return (string?)AccessTools.Method(BridgeType!, method)!.Invoke(null, args);
         }
         catch (TargetInvocationException error) when (error.InnerException is InvalidOperationException inner)
         {

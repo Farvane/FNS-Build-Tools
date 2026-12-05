@@ -110,8 +110,11 @@ Point at a wedge to highlight it and click to pick it; its actions appear on an
 inner ring. Click the hub to go back a ring, or to close the menu from the top ring. Each action closes the menu first, then shows its
 result as a toast.
 
-**Studio lighting** appears in the View sector only when FNS Studio Lighting is
-installed and running. It toggles that plugin's studio lighting on or off.
+A **Lighting** sector appears as an eighth wedge only when FNS Studio Lighting
+is installed and running. It toggles that plugin's studio lighting on or off,
+and with Studio Lighting 1.1 or later it lists the presets (built in first,
+then your saved ones, up to nine); picking one loads it and turns studio
+lighting on. The on/off switch moved here from the View sector.
 
 Verified in-game (single-player). Hold-to-open and Escape to close are not
 built yet.

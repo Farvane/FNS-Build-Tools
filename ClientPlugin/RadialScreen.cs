@@ -30,7 +30,7 @@ internal sealed class RadialScreenModel : ScreenViewModel
 }
 
 /// <summary>
-/// Mouse-direction radial menu. The seven sectors form the outer ring; the chosen sector's
+/// Mouse-direction radial menu. The seven sectors (eight with FNS Studio Lighting) form the outer ring; the chosen sector's
 /// items form an inner ring with the same geometry. Move the pointer toward a wedge to
 /// highlight it, then click to pick it. The centre hub goes back, or closes on the top ring.
 /// The menu closes before an action runs, so the game (aim, F key) is free again.
@@ -101,11 +101,24 @@ internal sealed class RadialScreen : ScreenView
                 items.Add(new RadialItem(HomeController.ViewNames[side], p => p.RunLater((x, report) => x.Home.View(captured, report))));
             }
             items.Add(new RadialItem("Back from view", p => p.RunLater((x, report) => x.Home.ReturnFromView(report))));
-            if (StudioLightingLink.Installed)
-                items.Add(new RadialItem("Studio lighting on/off", p => p.RunSync(_ => StudioLightingLink.Toggle())));
             return items;
         }),
     };
+
+    /// <summary>Most presets the Lighting ring shows, so wedges stay readable (on/off takes one more).</summary>
+    internal const int MaxLightingPresets = 9;
+
+    /// <summary>Eighth sector, shown only when FNS Studio Lighting is installed.</summary>
+    private static readonly RadialSector Lighting = new("Lighting", _ =>
+    {
+        var items = new List<RadialItem> { new("Studio lighting on/off", p => p.RunSync(_ => StudioLightingLink.Toggle())) };
+        foreach (var name in StudioLightingLink.PresetNames.Take(MaxLightingPresets))
+            items.Add(new RadialItem(name, p => p.RunSync(_ => StudioLightingLink.ApplyPreset(name))));
+        return items;
+    });
+
+    private static IReadOnlyList<RadialSector> CurrentSectors() =>
+        StudioLightingLink.Installed ? Sectors.Append(Lighting).ToArray() : Sectors;
 
     private readonly Canvas _canvas = new() { Width = Size, Height = Size, Background = Brushes.Transparent };
     private readonly List<Path> _wedges = new();
@@ -154,7 +167,8 @@ internal sealed class RadialScreen : ScreenView
 
     private void ShowSectors()
     {
-        ShowRing(Sectors.Select(sector => sector.Label).ToArray(), index => ShowItems(Sectors[index]),
+        var sectors = CurrentSectors();
+        ShowRing(sectors.Select(sector => sector.Label).ToArray(), index => ShowItems(sectors[index]),
             "FNS Build Tools", "Close", () => Dispose());
     }
 
