@@ -208,6 +208,12 @@ twin; on a ship built with vanilla symmetry, mismatches point at blocks the
 rules get wrong (symmetric blocks can differ in orientation only). The live
 asymmetry finder now counts a correct counterpart as a match.
 
+Checked in game (single-player, SE2 4.0.0.3169) through test seams: every
+overlay, split preview against a real split, fix asymmetry with your
+`HalfSlopedPanel2x1Left/Right` and the stock curved windows (plan, apply,
+undo), stats and find. The outlines, highlights and the window itself still
+need a playtest.
+
 ### Grid stats
 
 **Grid stats** (the grid you look at) or **Ship stats** (with its subgrids and
