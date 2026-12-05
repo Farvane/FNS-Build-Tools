@@ -1,6 +1,6 @@
 # \[FNS\] GRIDWORX - Build Tools
 
-**v0.11.0 preview.** Symmetry to CoG and Home Grid are verified in-game
+**v0.12.0 preview.** Symmetry to CoG and Home Grid are verified in-game
 (single-player). An optional Pulsar Modern client
 plugin for Space Engineers 2 with precision construction helpers.
 
@@ -39,6 +39,12 @@ doesn't send it drifting off. It also drops the game-build pin and adds Linux
 v0.11 adds the **conveyor view**: everything but the conveyors turns into a
 ghost, each conveyor network gets its own colour, and broken or missing port
 connections are outlined.
+
+v0.12 adds the **Inspect window** (`Ctrl+Alt+Shift+F3`): **section view**,
+**split preview** and **weak points**, the **leak finder**, a **conveyor
+trace**, **find blocks**, **fix asymmetry** (with left/right counterparts) and
+**grid stats**. The conveyor view now also covers subgrids, docked grids and
+block subparts.
 
 ## Install
 
@@ -108,9 +114,10 @@ renames a block. The SE2 log records `Server renamed N of N block(s)` and a
 
 ## Radial menu (v0.9.0)
 
-Press `Ctrl+Alt+F3` with a block equipped to open the radial menu. Seven sectors
+Press `Ctrl+Alt+F3` with a block equipped to open the radial menu. Eight sectors
 sit on the outer ring: Symmetry, Measure, Grid, Nudge, Name, Check (asymmetry
-finder, conveyor view) and View.
+finder, fix asymmetry, split preview, weak points, leak finder), Inspect
+(conveyor and section view, trace, overlay off, Inspect window) and View.
 Point at a wedge to highlight it and click to pick it; its actions appear on an
 inner ring. Click the hub to go back a ring, or to close the menu from the top ring. Each action closes the menu first, then shows its
 result as a toast.
@@ -124,14 +131,97 @@ lighting on. The on/off switch moved here from the View sector.
 Verified in-game (single-player). Hold-to-open and Escape to close are not
 built yet.
 
+## Inspect window (v0.12)
+
+`Ctrl+Alt+Shift+F3` (or **Open Inspect window** on the Tools screen, or the
+radial menu's Inspect sector). One overlay runs at a time; opening another
+replaces it, **Overlay off** ends it. Overlays change only your view: nothing
+is saved or sent, and hidden or ghosted blocks still collide. Outlines and
+labels show while a block is equipped. **Ghost opacity** (0-100 %, default
+25 %) applies to every overlay that ghosts and is saved as `GhostOpacity`.
+
+### Section view
+
+`Ctrl+Alt+Shift+Insert`. Cuts the grid you look at along the axis you face: the
+plane goes through you (or the grid's middle when you are outside it) and the
+half between you and the plane disappears, whole blocks at a time. **Cut /
+slab** keeps a single 2.5 m deck instead. While it is on, the nudge hotkeys move
+the cut (`Ctrl+Alt+=` / `-` one cell, with `Shift` one metre); the window also
+has buttons, **Flip** and **Re-aim**. Armour is drawn by the game in 8 m
+sectors, so armour sectors wholly past the cut are hidden and those the plane
+crosses are ghosted; a cut through single armour blocks is not possible yet.
+Subgrids are not cut.
+
+### Split preview and weak points
+
+**Split preview** follows your aim: it outlines in red what would fall off if
+the aimed block went (functional blocks also pulse red), or says the grid stays
+whole. **Weak points** outlines, in orange, every block that alone holds 4 or
+more blocks on, with how many (grids up to 25,000 blocks). Both read contacts
+from the game's cell occupancy and check mount points on each shared face; if
+the mount check does not work in a game build they fall back to face contact
+and say so.
+
+### Leak finder
+
+Stand inside a room and turn it on. If the room is sealed it says so (with its
+volume). If not, the grid ghosts, a cyan line shows the shortest way out and
+the gap it squeezes through is outlined red. It updates as you build, so the
+line disappears when the gap is closed.
+
+### Conveyor trace
+
+**Trace: mark A / B**: aim at a block and mark it, then the other. The route
+of port-linked blocks between them is highlighted yellow and the rest ghosts.
+Without a route it shows both networks and says whether they are separate or
+linked through a connector, piston or rotor (the route is not drawn across
+grids).
+
+### Find blocks
+
+Pick a mode and type:
+
+- **Type:** words in the block type (`cargo 150`).
+- **Name:** words in a block's name (`PORT LIGHT`).
+- **Colour:** `#RRGGBB` (within 6 per channel).
+- **Off-palette:** a Paint Color Picker preset name, or a list of `#RRGGBB`
+  colours; finds paint not in it (unpainted blocks are skipped).
+
+Matches stay solid (highlighted cyan, armour outlined) and the rest ghosts.
+**Select matches for naming** puts the functional matches in the naming
+selection.
+
+### Fix asymmetry
+
+Set symmetry planes first. **Plan fix** outlines every missing mirror block
+before anything changes: cyan for the same block, magenta (with a label) for a
+left/right counterpart, red for a space that is taken or wanted by two
+different blocks. Ordinary blocks are rotated the way vanilla symmetry places
+them. A block whose name has `Left`/`Right` or `LH`/`RH` (such as
+`HalfSlopedPanel2x1LeftHeavy250`) gets its counterpart, turned to mirror it;
+the counterpart's mirror axis comes from comparing the two blocks' shapes.
+**Apply fix** places the plan fully built on the server, painted like its
+source, in one step (single-player or a game you host; up to 500 blocks).
+**Undo last fix** removes exactly those blocks (up to 64; keep fixes small).
+**Check mirror rules** compares the rules with blocks that already have their
+twin; on a ship built with vanilla symmetry, mismatches point at blocks the
+rules get wrong (symmetric blocks can differ in orientation only). The live
+asymmetry finder now counts a correct counterpart as a match.
+
+### Grid stats
+
+**Grid stats** (the grid you look at) or **Ship stats** (with its subgrids and
+docked ships): blocks by type, PCU, mass, size and component totals, as plain
+text. **Copy** puts it on the clipboard for a Workshop description.
+
 ## Conveyor view (v0.11)
 
-Look at a grid and press `Ctrl+Alt+Insert` (or **Conveyor view** on the Tools
-screen, or the radial menu's Check sector). Press again to turn it off.
+Look at a grid and press `Ctrl+Alt+Insert` (or **Conveyor view** in the
+Inspect window or the radial menu's Inspect sector). Press again to turn it off.
 
 - **Ghosts:** armour and every block without a conveyor connection turn
-  see-through. Set how see-through with the **Ghost opacity** slider on the
-  Tools screen (0 % hides them, 100 % is solid; default 25 %). It changes live
+  see-through. Set how see-through with the **Ghost opacity** slider in the
+  Inspect window (0 % hides them, 100 % is solid; default 25 %). It changes live
   and is saved in `settings.json` as `GhostOpacity`.
 - **Networks:** each separate conveyor network gets its own colour, largest
   first (blue, orange, yellow, green, ...), and the colours show through walls.
@@ -146,10 +236,11 @@ screen, or the radial menu's Check sector). Press again to turn it off.
   blocks, others 14, 9, 7, 4, 3; 7 isolated blocks, 20 open ends".
 
 Only your view changes: nothing is saved or sent, and hidden blocks still
-collide. The view covers the target grid only, so wheels and anything on
-pistons, rotors or hinges stay solid. Links through pistons and rotors are not
-flagged. The view follows the grid while you build. Multiplayer is not
-validated.
+collide. Since v0.12 the view covers the grid's subgrids (rotors, pistons,
+hinges), connector-docked grids and block subparts (doors, turret heads,
+wheels), and networks linked across grids share a colour. Links through pistons
+and rotors are not flagged. The view follows the grids while you build.
+Multiplayer is not validated.
 
 Checked in game (single-player, SE2 4.0.0.3169, Quick Start Survival):
 ghosts, live opacity, network colours through walls and restoring on toggle
@@ -279,6 +370,8 @@ the screen confirms each action.
 | `Ctrl+Alt+Shift+/` | Toggle the centerline offset readout |
 | `Ctrl+Alt+\` | Toggle the live asymmetry finder |
 | `Ctrl+Alt+Insert` | Toggle the conveyor view |
+| `Ctrl+Alt+Shift+Insert` | Toggle the section view (the nudge keys then move the cut) |
+| `Ctrl+Alt+Shift+F3` | Open the Inspect window |
 | `Ctrl+Alt+=` / `Ctrl+Alt+-` | Nudge the plane you are facing ½ cell away / toward you |
 | `Ctrl+Alt+Shift+=` / `Ctrl+Alt+Shift+-` | Nudge a whole cell |
 

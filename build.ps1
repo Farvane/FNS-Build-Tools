@@ -6,7 +6,7 @@
 param([Parameter(Mandatory = $true)][string]$Game2Path)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$version = '0.11.0'
+$version = '0.12.0'
 function Get-RepoPath([string[]]$Parts) { [IO.Path]::Combine([string[]](@($PSScriptRoot) + $Parts)) }
 $game = (Resolve-Path -LiteralPath $Game2Path).ProviderPath
 & dotnet test (Get-RepoPath 'Tests', 'Tests.csproj') --nologo

@@ -84,6 +84,8 @@ public static class HotkeyActions
     public const string CenterlineReadout = "CenterlineReadout";
     public const string FindAsymmetry = "FindAsymmetry";
     public const string ConveyorView = "ConveyorView";
+    public const string SectionView = "SectionView";
+    public const string OpenInspect = "OpenInspect";
     public const string NudgeAway = "NudgeAway";
     public const string NudgeToward = "NudgeToward";
     public const string NudgeAwayCell = "NudgeAwayCell";
@@ -102,6 +104,8 @@ public static class HotkeyActions
         // Freeze grid toggle: F10 is not in the vanilla-bound snapshot either.
         [FreezeGrid] = "Ctrl+Alt+F10",
         [ConveyorView] = "Ctrl+Alt+Insert",
+        [SectionView] = "Ctrl+Alt+Shift+Insert",
+        [OpenInspect] = "Ctrl+Alt+Shift+F3",
         // Radial menu: F3 is not in the vanilla-bound snapshot (Tests/HotkeyTests.cs). Hold-to-open is not built yet.
         [OpenRadial] = "Ctrl+Alt+F3",
         [SymmetryToCoR] = "Ctrl+Shift+N",

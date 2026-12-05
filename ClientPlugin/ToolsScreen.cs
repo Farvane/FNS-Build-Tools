@@ -33,9 +33,6 @@ internal sealed class ToolsScreen : ScreenView
     private readonly StackPanel _presets = new() { Spacing = 6 };
     private readonly TextBox _presetName = new() { Width = 260, Watermark = "Preset name" };
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private readonly DispatcherTimer _opacitySave = new() { Interval = TimeSpan.FromMilliseconds(500) };
-    private readonly Slider _ghostOpacity = new() { Minimum = 0, Maximum = 100, SmallChange = 5, LargeChange = 10, TickFrequency = 5, IsSnapToTickEnabled = true, Width = 320 };
-    private bool _loadingOpacity;
 
     public ToolsScreen()
     {
@@ -54,34 +51,8 @@ internal sealed class ToolsScreen : ScreenView
         measure.Children.Add(PluginAction("Centerline readout", p => p.Measure.ToggleReadout()));
         measure.Children.Add(PluginAction("Clear marks", p => p.Measure.ClearMarks()));
         measure.Children.Add(PluginAction("Asymmetry finder (toggle)", p => p.Asymmetry.Toggle()));
-        var conveyors = new WrapPanel();
-        conveyors.Children.Add(PluginAction("Conveyor view (toggle)", p => p.Inspect.ToggleConveyor()));
-        var opacityRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        opacityRow.Children.Add(new TextBlock { Text = "Ghost opacity (%)", VerticalAlignment = VerticalAlignment.Center, Width = 150 });
-        opacityRow.Children.Add(_ghostOpacity);
-        // Live while dragging; saved to settings.json half a second after the last change.
-        _ghostOpacity.PropertyChanged += (_, args) =>
-        {
-            if (args.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty || _loadingOpacity || DataContext is not ToolsScreenModel m) return;
-            // The slider template re-sets its value after loading; only a real change counts.
-            if (Math.Abs(_ghostOpacity.Value - m.Plugin.Overlays.Opacity * 100) < 0.5) return;
-            m.Plugin.Overlays.Opacity = (float)(_ghostOpacity.Value / 100);
-            _opacitySave.Stop();
-            _opacitySave.Start();
-        };
-        _opacitySave.Tick += (_, _) =>
-        {
-            _opacitySave.Stop();
-            if (DataContext is not ToolsScreenModel m) return;
-            try
-            {
-                m.Plugin.SetGhostOpacity((float)(_ghostOpacity.Value / 100));
-            }
-            catch (Exception error)
-            {
-                _feedback.Text = "Opacity not saved (" + error.GetType().Name + ")";
-            }
-        };
+        var inspect = new WrapPanel();
+        inspect.Children.Add(ClosingAction("Open Inspect window", p => p.OpenInspectScreen()));
         var clear = new WrapPanel();
         clear.Children.Add(Action("Clear all planes", s => s.Clear(All)));
         var home = new WrapPanel();
@@ -121,7 +92,7 @@ internal sealed class ToolsScreen : ScreenView
 
         var panel = new StackPanel { Margin = new Thickness(30), Spacing = 18 };
         panel.Children.Add(new TextBlock { Text = "[FNS] GRIDWORX - Build Tools", FontSize = 25, TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new TextBlock { Text = "v" + Plugin.Version + " preview • " + SymmetryController.BuildNote + " • Symmetry CoG/CoR • Home Grid • Freeze • Measure • Asymmetry • Conveyors • Nudge/Presets • Views • Thrust • Naming", TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = "v" + Plugin.Version + " preview • " + SymmetryController.BuildNote + " • Symmetry CoG/CoR • Home Grid • Freeze • Measure • Asymmetry • Inspect • Nudge/Presets • Views • Thrust • Naming", TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new TextBlock
         {
             Text = "With a block equipped, look at a grid, then open this screen. CoG is the center of the grid's block bounding box.",
@@ -146,11 +117,10 @@ internal sealed class ToolsScreen : ScreenView
         panel.Children.Add(measure);
         panel.Children.Add(new TextBlock
         {
-            Text = "Conveyor view (Ctrl+Alt+Insert): look at a grid and toggle. Everything except conveyor blocks turns into a ghost (set how see-through below); each conveyor network gets its own colour, the largest first, and isolated blocks pulse red. With a block equipped, outlines mark ports: red = touching but not linked, yellow = waiting for construction, orange = near miss (a free port facing a free port close by), grey = open end of a tube. Only your view changes.",
+            Text = "Inspect (Ctrl+Alt+Shift+F3): conveyor view (Ctrl+Alt+Insert), section view (Ctrl+Alt+Shift+Insert), split preview, weak points, leak finder, conveyor trace, find blocks, fix asymmetry and grid stats.",
             TextWrapping = TextWrapping.Wrap
         });
-        panel.Children.Add(conveyors);
-        panel.Children.Add(opacityRow);
+        panel.Children.Add(inspect);
         panel.Children.Add(new TextBlock
         {
             Text = "Home grid: move the grid (and anything on its rotors, pistons, hinges and connectors) so its center is at world 0,0,0, square to the world axes. You move with it. A moving grid (or you) is stopped first. Refuses if another grid is in the way. Needs admin rights (fine in single-player).",
@@ -329,9 +299,6 @@ internal sealed class ToolsScreen : ScreenView
             else if (model.Plugin.SettingsFile is { } file) lines += "\nCustomize in " + file;
             _hotkeys.Text = lines;
             RebuildPresets(model.Plugin);
-            _loadingOpacity = true;
-            _ghostOpacity.Value = Math.Round(model.Plugin.Overlays.Opacity * 100);
-            _loadingOpacity = false;
         }
         Refresh();
         _timer.Start();
@@ -340,18 +307,6 @@ internal sealed class ToolsScreen : ScreenView
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _timer.Stop();
-        if (_opacitySave.IsEnabled && DataContext is ToolsScreenModel pending)
-        {
-            _opacitySave.Stop();
-            try
-            {
-                pending.Plugin.SetGhostOpacity((float)(_ghostOpacity.Value / 100));
-            }
-            catch (Exception)
-            {
-                // The live value stays for this session.
-            }
-        }
         base.OnDetachedFromVisualTree(e);
     }
 

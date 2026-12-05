@@ -16,7 +16,7 @@ namespace Farvane.BuildTools;
 public sealed class Plugin : IPlugin, IDisposable
 {
     public const string Name = "FNSBuildTools";
-    internal const string Version = "0.11.0";
+    internal const string Version = "0.12.0";
     private const string Label = "[FNS Build Tools] ";
     private static readonly int[] All = { 0, 1, 2 };
 
@@ -94,10 +94,13 @@ public sealed class Plugin : IPlugin, IDisposable
                     [HotkeyActions.CenterlineReadout] = () => Toast(Measure.ToggleReadout),
                     [HotkeyActions.FindAsymmetry] = () => Toast(Asymmetry.Toggle),
                     [HotkeyActions.ConveyorView] = () => Toast(Inspect.ToggleConveyor),
-                    [HotkeyActions.NudgeAway] = () => Toast(() => Symmetry.NudgeFacing(1)),
-                    [HotkeyActions.NudgeToward] = () => Toast(() => Symmetry.NudgeFacing(-1)),
-                    [HotkeyActions.NudgeAwayCell] = () => Toast(() => Symmetry.NudgeFacing(2)),
-                    [HotkeyActions.NudgeTowardCell] = () => Toast(() => Symmetry.NudgeFacing(-2)),
+                    [HotkeyActions.SectionView] = () => Toast(Inspect.ToggleSection),
+                    [HotkeyActions.OpenInspect] = OpenInspectScreen,
+                    // While section view is on, the nudge keys move the cut instead of the symmetry plane.
+                    [HotkeyActions.NudgeAway] = () => Toast(() => Inspect.TryNudgeSection(1) ?? Symmetry.NudgeFacing(1)),
+                    [HotkeyActions.NudgeToward] = () => Toast(() => Inspect.TryNudgeSection(-1) ?? Symmetry.NudgeFacing(-1)),
+                    [HotkeyActions.NudgeAwayCell] = () => Toast(() => Inspect.TryNudgeSection(2) ?? Symmetry.NudgeFacing(2)),
+                    [HotkeyActions.NudgeTowardCell] = () => Toast(() => Inspect.TryNudgeSection(-2) ?? Symmetry.NudgeFacing(-2)),
                     [HotkeyActions.OpenBuildTools] = OpenConfigDialog,
                     [HotkeyActions.HomeGrid] = () => ToastLater(report => Home.Home(useCenterOfMass: false, report)),
                     [HotkeyActions.ReturnGrid] = () => ToastLater(Home.Return),
@@ -215,6 +218,9 @@ public sealed class Plugin : IPlugin, IDisposable
 
     /// <summary>Opens the radial menu (the Radial hotkey, while a block is equipped).</summary>
     public void OpenRadialScreen() => ShowScreen<RadialScreen>(new RadialScreenModel(this), showCursor: true, ScreenLayer.Normal);
+
+    /// <summary>Opens the Inspect window (overlays, find, fix asymmetry, stats).</summary>
+    public void OpenInspectScreen() => ShowScreen<InspectScreen>(new InspectScreenModel(this), showCursor: true, ScreenLayer.Normal);
 
     /// <summary>Opens the naming window (Ctrl+Alt+Shift+I in-world, or from the Tools screen).</summary>
     public void OpenNamingScreen() => ShowScreen<NamingScreen>(new NamingScreenModel(this), showCursor: true, ScreenLayer.Normal);

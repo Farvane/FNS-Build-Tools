@@ -141,9 +141,18 @@ internal sealed partial class InspectTools
     /// <summary>For the nudge hotkeys: moves the cut while section view is on, else null.</summary>
     public string? TryNudgeSection(int halfCellsAway)
     {
-        if (_overlays.Current is not SectionOverlay) return null;
-        // Nudge steps are half cells (½ or 1 cell); the cut moves 1 cell or 1 m.
-        return MoveSection(Math.Abs(halfCellsAway) >= 2 ? Math.Sign(halfCellsAway) * SectionStepLarge : Math.Sign(halfCellsAway));
+        if (_overlays.Current is not SectionOverlay section || !section.Root.TryGetTarget(out var grid)) return null;
+        // "Away" is the way you face along the cut's axis. Nudge steps are ½ or 1 cell; the cut moves 1 cell or 1 m.
+        var away = 1;
+        if (_context.CameraForward() is { } forward)
+        {
+            var local = WorldTransform.TransformDirectionInv(new Vector3D(forward),
+                Keen.VRage.Core.Game.Data.EntityTransformFunctions.GetWorldTransform(grid.Entity.Data));
+            var along = section.Cut.Axis == 0 ? local.X : section.Cut.Axis == 1 ? local.Y : local.Z;
+            away = along < 0 ? -1 : 1;
+        }
+        var cells = Math.Abs(halfCellsAway) >= 2 ? SectionStepLarge : 1;
+        return MoveSection(Math.Sign(halfCellsAway) * away * cells);
     }
 
     public string FlipSection()

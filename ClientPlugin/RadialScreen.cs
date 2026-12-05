@@ -30,7 +30,7 @@ internal sealed class RadialScreenModel : ScreenViewModel
 }
 
 /// <summary>
-/// Mouse-direction radial menu. The seven sectors (eight with FNS Studio Lighting) form the outer ring; the chosen sector's
+/// Mouse-direction radial menu. The eight sectors (nine with FNS Studio Lighting) form the outer ring; the chosen sector's
 /// items form an inner ring with the same geometry. Move the pointer toward a wedge to
 /// highlight it, then click to pick it. The centre hub goes back, or closes on the top ring.
 /// The menu closes before an action runs, so the game (aim, F key) is free again.
@@ -91,7 +91,22 @@ internal sealed class RadialScreen : ScreenView
         new("Check", _ => new RadialItem[]
         {
             new("Asymmetry finder (toggle)", p => p.RunSync(x => x.Asymmetry.Toggle())),
-            new("Conveyor view (toggle)", p => p.RunSync(x => x.Inspect.ToggleConveyor())),
+            new("Fix asymmetry: plan", p => p.RunSync(x => x.Inspect.PlanFix())),
+            new("Fix asymmetry: apply", p => p.RunLater((x, report) => x.Inspect.ApplyFix(report))),
+            new("Undo last fix", p => p.RunLater((x, report) => x.Inspect.UndoFix(report))),
+            new("Split preview (aim)", p => p.RunSync(x => x.Inspect.ToggleSplit())),
+            new("Weak points", p => p.RunSync(x => x.Inspect.ToggleWeakPoints())),
+            new("Leak finder (from here)", p => p.RunSync(x => x.Inspect.ToggleLeak())),
+        }),
+        new("Inspect", _ => new RadialItem[]
+        {
+            new("Conveyor view", p => p.RunSync(x => x.Inspect.ToggleConveyor())),
+            new("Section view", p => p.RunSync(x => x.Inspect.ToggleSection())),
+            new("Section: flip", p => p.RunSync(x => x.Inspect.FlipSection())),
+            new("Section: cut / slab", p => p.RunSync(x => x.Inspect.ToggleSlab())),
+            new("Trace: mark A / B", p => p.RunSync(x => x.Inspect.MarkTrace())),
+            new("Overlay off", p => p.RunSync(x => x.Inspect.Off())),
+            new("Inspect window", p => p.OpenInspectScreen()),
         }),
         new("View", _ =>
         {
