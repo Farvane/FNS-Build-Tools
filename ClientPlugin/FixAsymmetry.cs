@@ -27,6 +27,7 @@ internal static class BlockCatalog
 {
     private static Dictionary<string, PrefabDefinition>? _prefabs;
     private static Dictionary<string, CubeBlockDefinition>? _definitions;
+    private static Dictionary<CubeBlockDefinition, string>? _names;
     private static readonly Dictionary<string, (string Name, int Axis, bool Guessed)?> _counterparts = new(StringComparer.Ordinal);
 
     /// <summary>Forgets everything; called when a world loads (its mods may differ).</summary>
@@ -34,6 +35,7 @@ internal static class BlockCatalog
     {
         _prefabs = null;
         _definitions = null;
+        _names = null;
         _counterparts.Clear();
     }
 
@@ -41,18 +43,51 @@ internal static class BlockCatalog
 
     public static PrefabDefinition? Prefab(string name)
     {
-        _prefabs ??= ByName<PrefabDefinition>(file => file.EndsWith("_Server.def", StringComparison.Ordinal) ? file.Substring(0, file.Length - "_Server.def".Length) : null);
+        // Trim: Keen ships "ConveyorCrossJunction50 _Server.def".
+        _prefabs ??= ByName<PrefabDefinition>(file => file.EndsWith("_Server.def", StringComparison.Ordinal) ? file.Substring(0, file.Length - "_Server.def".Length).Trim() : null);
         return _prefabs.TryGetValue(name, out var p) ? p : null;
     }
 
     public static CubeBlockDefinition? Definition(string name)
     {
-        _definitions ??= ByName<CubeBlockDefinition>(file =>
-        {
-            var cut = file.LastIndexOf('_');
-            return cut > 0 && file.EndsWith("Definition.def", StringComparison.Ordinal) ? file.Substring(0, cut) : null;
-        });
+        _definitions ??= ByName<CubeBlockDefinition>(DefinitionFileName);
         return _definitions.TryGetValue(name, out var d) ? d : null;
+    }
+
+    /// <summary>
+    /// The block's type name from its definition's file ("ConveyorStraight50_ConveyorFunctionalBlockDefinition.def" →
+    /// "ConveyorStraight50"). Blocks spawned from prefabs or blueprints carry the debug name "Root Entity", so the
+    /// entity name is only the fallback.
+    /// </summary>
+    public static string NameOf(CubeBlockComponent block)
+    {
+        if (_names is null)
+        {
+            _names = new Dictionary<CubeBlockDefinition, string>(ReferenceEqualityComparer.Instance);
+            foreach (var definition in Definitions.GetDefinitionsOfTypeAndDescendants<CubeBlockDefinition>())
+                if (DefinitionFileName(FileOf(definition)) is { Length: > 0 } n) _names[definition] = n;
+        }
+        try
+        {
+            if (_names.TryGetValue(block.Definition, out var name)) return name;
+        }
+        catch (Exception)
+        {
+            // fall through to the entity name
+        }
+        return BlockFilter.BlockName(block.Entity.DebugName);
+    }
+
+    private static string? DefinitionFileName(string file)
+    {
+        var cut = file.LastIndexOf('_');
+        return cut > 0 && file.EndsWith("Definition.def", StringComparison.Ordinal) ? file.Substring(0, cut).Trim() : null;
+    }
+
+    private static string FileOf(Definition definition)
+    {
+        var text = definition.ToString() ?? "";
+        return text.Substring(text.LastIndexOfAny(new[] { '\\', '/' }) + 1);
     }
 
     /// <summary>
@@ -89,7 +124,7 @@ internal static class BlockCatalog
     {
         try
         {
-            return Counterpart(BlockFilter.BlockName(block.Entity.DebugName)) is { } c ? Definition(c.Name) : null;
+            return Counterpart(BlockCatalog.NameOf(block)) is { } c ? Definition(c.Name) : null;
         }
         catch (Exception)
         {
@@ -107,18 +142,17 @@ internal static class BlockCatalog
 
     public static CellBox Box(BoundingBoxI b) => new(b.Min.X, b.Min.Y, b.Min.Z, b.Max.X, b.Max.Y, b.Max.Z);
 
-    private static List<CellBox> Boxes(CubeBlockDefinition definition) =>
+    internal static List<CellBox> Boxes(CubeBlockDefinition definition) =>
         definition.OccupiedGridCellsGroups.IsDefaultOrEmpty ? new List<CellBox> { Box(definition.BoundingBox) } : definition.OccupiedGridCellsGroups.Select(Box).ToList();
 
     private static Dictionary<string, T> ByName<T>(Func<string, string?> nameOf) where T : Definition
     {
         var map = new Dictionary<string, T>(StringComparer.Ordinal);
         var duplicate = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var definition in Definitions.GetDefinitionsOfType<T>())
+        // Descendants too: functional blocks use subclasses of CubeBlockDefinition (GetDefinitionsOfType is exact).
+        foreach (var definition in Definitions.GetDefinitionsOfTypeAndDescendants<T>())
         {
-            var text = definition.ToString() ?? "";
-            var file = text.Substring(text.LastIndexOfAny(new[] { '\\', '/' }) + 1);
-            if (nameOf(file) is not { Length: > 0 } name) continue;
+            if (nameOf(FileOf(definition)) is not { Length: > 0 } name) continue;
             if (!map.TryAdd(name, definition)) duplicate.Add(name); // a name in two mods: ambiguous, leave it out
         }
         foreach (var name in duplicate) map.Remove(name);
@@ -142,7 +176,7 @@ internal static class MirrorPlanner
     /// </summary>
     public static (MirrorPlacement? Placement, string? Problem) Predict(CubeBlockComponent source, int axis, CellBox expected)
     {
-        var name = BlockFilter.BlockName(source.Entity.DebugName);
+        var name = BlockCatalog.NameOf(source);
         var orientation = source.BlockOrientation;
         IntegerOrientation mirrored;
         string placeName;
@@ -435,7 +469,7 @@ internal sealed partial class InspectTools
         var blocks = BlockCatalog.AllBlocks(grid);
         var index = new Dictionary<CellBox, CubeBlockComponent>();
         foreach (var b in blocks) index[BlockCatalog.Box(b.AABB)] = b;
-        int checkedPairs = 0, typeMismatch = 0, orientationMismatch = 0, unpredictable = 0;
+        int checkedPairs = 0, typeMismatch = 0, orientationMismatch = 0, sameFootprint = 0, unpredictable = 0;
         var worst = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var axis = 0; axis < 3; axis++)
         {
@@ -451,16 +485,24 @@ internal sealed partial class InspectTools
                     unpredictable++;
                     continue;
                 }
-                var name = BlockFilter.BlockName(block.Entity.DebugName);
-                if (placement.Name != BlockFilter.BlockName(twin.Entity.DebugName))
+                var name = BlockCatalog.NameOf(block);
+                if (placement.Name != BlockCatalog.NameOf(twin))
                 {
                     typeMismatch++;
                     worst[name] = worst.GetValueOrDefault(name) + 1;
                 }
                 else if (!MirrorPlanner.SameOrientation(placement.Orientation, twin.BlockOrientation))
                 {
-                    orientationMismatch++;
-                    worst[name] = worst.GetValueOrDefault(name) + 1;
+                    // Same footprint in both orientations (a symmetric block turned): likely equivalent, counted apart.
+                    var boxes = BlockCatalog.Boxes(twin.Definition);
+                    if (MirrorMath.RotatedCells(boxes, MirrorPlanner.ToOrient(placement.Orientation))
+                        .SetEquals(MirrorMath.RotatedCells(boxes, MirrorPlanner.ToOrient(twin.BlockOrientation))))
+                        sameFootprint++;
+                    else
+                    {
+                        orientationMismatch++;
+                        worst[name] = worst.GetValueOrDefault(name) + 1;
+                    }
                 }
             }
         }
@@ -473,7 +515,7 @@ internal sealed partial class InspectTools
         var pivotWrong = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var block in blocks)
         {
-            var name = BlockFilter.BlockName(block.Entity.DebugName);
+            var name = BlockCatalog.NameOf(block);
             var definition = BlockCatalog.Definition(name);
             if (definition is null) noDefinition.Add(name);
             else if (!ReferenceEquals(definition, block.Definition)) otherDefinition.Add(name);
@@ -483,6 +525,7 @@ internal sealed partial class InspectTools
         }
         string List(string label, SortedSet<string> set) => set.Count == 0 ? "" : "; " + label + " " + set.Count + ": " + string.Join(", ", set.Take(4));
         return checkedPairs + " mirrored pairs checked: " + typeMismatch + " block type, " + orientationMismatch + " orientation mismatches" +
+            (sameFootprint > 0 ? " (+" + sameFootprint + " turned but same footprint)" : "") +
             (unpredictable > 0 ? ", " + unpredictable + " not predictable" : "") + (top.Length > 0 ? ". Most: " + top : "") +
             ". Pivot maths " + (pivotWrong.Count == 0 ? "matches every block" : "WRONG for") + List("", pivotWrong) +
             List("no definition", noDefinition) + List("different definition instance", otherDefinition) + List("no prefab", noPrefab) +

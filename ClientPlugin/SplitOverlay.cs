@@ -180,7 +180,7 @@ internal sealed class SplitOverlay : Overlay
         var result = SplitAnalysis.Detached(removed, contacts.Neighbours(removed), contacts.Neighbours, Budget);
         var drawing = frame.DrawingFor(grid);
         drawing.Boxes.Add((_block.AABB, Palette.Yellow, 3f));
-        var name = BlockFilter.BlockName(_block.Entity.DebugName);
+        var name = BlockCatalog.NameOf(_block);
         switch (result.Status)
         {
             case SplitStatus.Holds:

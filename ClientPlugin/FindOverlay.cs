@@ -52,7 +52,7 @@ internal sealed class FindOverlay : Overlay
         foreach (var block in grid.CubeBlockStorage.GetAllCubeBlocks())
         {
             if (block is null) continue;
-            var name = BlockFilter.BlockName(block.Entity.DebugName);
+            var name = BlockCatalog.NameOf(block);
             bool hit;
             switch (_mode)
             {

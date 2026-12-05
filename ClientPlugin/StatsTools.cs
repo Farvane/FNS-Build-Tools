@@ -29,7 +29,7 @@ internal sealed partial class InspectTools
             {
                 blocks++;
                 var definition = block.Definition;
-                types.Add((BlockFilter.BlockName(block.Entity.DebugName), 1));
+                types.Add((BlockCatalog.NameOf(block), 1));
                 pcu += definition.PCU;
                 definitionMass += definition.Mass;
                 foreach (var item in definition.Items)
@@ -49,6 +49,8 @@ internal sealed partial class InspectTools
     private static string ItemName(string? text)
     {
         var s = text ?? "?";
+        // Some items print as "<name> <source>" ("MetalGridItem Base_Client_FloatingObjectItem").
+        if (!s.Contains(" : ") && s.IndexOf(' ') > 0) s = s.Substring(0, s.IndexOf(' '));
         s = s.Substring(s.LastIndexOfAny(new[] { '\\', '/' }) + 1);
         if (s.EndsWith(".def", StringComparison.OrdinalIgnoreCase)) s = s.Substring(0, s.Length - 4);
         var cut = s.LastIndexOf('_');

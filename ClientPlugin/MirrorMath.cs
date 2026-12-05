@@ -104,6 +104,23 @@ internal static class MirrorMath
         return fits;
     }
 
+    /// <summary>
+    /// The occupied cells of a definition (local cell boxes) rotated by <paramref name="o"/>, shifted so their
+    /// minimum is 0. Two orientations with equal sets give the block the same footprint (a half block turned 180°).
+    /// </summary>
+    public static HashSet<(int X, int Y, int Z)> RotatedCells(IReadOnlyList<CellBox> boxes, Orient o)
+    {
+        var cells = new List<(int X, int Y, int Z)>();
+        foreach (var b in boxes)
+            for (var x = b.MinX; x <= b.MaxX; x++)
+            for (var y = b.MinY; y <= b.MaxY; y++)
+            for (var z = b.MinZ; z <= b.MaxZ; z++)
+                cells.Add(o.Apply((x, y, z)));
+        if (cells.Count == 0) return new HashSet<(int, int, int)>();
+        int mx = cells.Min(c => c.X), my = cells.Min(c => c.Y), mz = cells.Min(c => c.Z);
+        return cells.Select(c => (c.X - mx, c.Y - my, c.Z - mz)).ToHashSet();
+    }
+
     private static HashSet<(int X, int Y, int Z)> Cells(IReadOnlyList<CellBox> boxes, CellBox origin)
     {
         var cells = new HashSet<(int, int, int)>();

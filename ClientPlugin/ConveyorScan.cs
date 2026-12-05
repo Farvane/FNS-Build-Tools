@@ -7,7 +7,6 @@ using Keen.Game2.Simulation.WorldObjects.CubeBlocks;
 using Keen.Game2.Simulation.WorldObjects.CubeBlocks.ResourceDistribution.Conveyors;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids.ResourceDistribution.Conveyors;
-using Keen.Game2.Simulation.WorldObjects.Items;
 using Keen.VRage.Core;
 using Keen.VRage.Library.Mathematics;
 
@@ -69,7 +68,7 @@ internal static class ConveyorScan
                 scan.Renders.Add(entity.TryGet<BlockRenderComponent>(default));
                 scan.Info.Add(new ConveyorBlock(network, block.BuildProgress >= 1f,
                     entity.TryGet<MechanicalConveyorComponent>(default) is not null,
-                    portCount == 2 && IsTransport(block),
+                    portCount == 2 && IsTransport(block, conveyor),
                     box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z));
                 scan.Index[block] = index;
             }
@@ -90,12 +89,14 @@ internal static class ConveyorScan
     /// functional block. Tanks, thrusters and generators have conveyor ports but are endpoints. Only two-port
     /// transport blocks (tubes) report open ends (Quick Start Survival: 46 → 20 on a damaged ship, 0-4 elsewhere).
     /// </summary>
-    private static bool IsTransport(CubeBlockComponent block)
+    private static bool IsTransport(CubeBlockComponent block, ConveyorComponent conveyor)
     {
-        var entity = block.Entity;
-        if (entity.TryGet<InventoryComponent>(default) is not null) return false;
-        return block is not FunctionalBlockComponent ||
-            (entity.DebugName?.StartsWith("Conveyor", StringComparison.OrdinalIgnoreCase) ?? false);
+        // Inventories show up as inventory tags on the block's conveyor subgraph nodes (TryGet<InventoryComponent>
+        // with the default tag trips an engine assertion: inventories are tagged).
+        if (conveyor.ConveyorSubgraph is { } subgraph)
+            foreach (var node in subgraph.Nodes)
+                if (node.InventoryTags.Count > 0) return false;
+        return block is not FunctionalBlockComponent || BlockCatalog.NameOf(block).StartsWith("Conveyor", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Network id per block entity: each grid's conveyor groups, merged where the game links groups across grids.</summary>

@@ -43,7 +43,7 @@ internal sealed class TraceOverlay : Overlay
         Label(frame, scanB?.Grid ?? _b.Grid, _b, "B", Palette.Magenta);
         if (scanA is null || scanB is null)
         {
-            frame.Summary = (scanA is null ? "A (" + BlockFilter.BlockName(_a.Entity.DebugName) + ")" : "B (" + BlockFilter.BlockName(_b.Entity.DebugName) + ")") +
+            frame.Summary = (scanA is null ? "A (" + BlockCatalog.NameOf(_a) + ")" : "B (" + BlockCatalog.NameOf(_b) + ")") +
                 " has no conveyor ports";
             return frame;
         }
@@ -59,7 +59,7 @@ internal sealed class TraceOverlay : Overlay
                     keep.Add(scanA.Blocks[i]);
                     if (scanA.Renders[i] is IHighlightable target) frame.Highlights.Add((target, Palette.Steady(Palette.Yellow)));
                 }
-                var via = route.Skip(1).Take(route.Count - 2).Select(i => BlockFilter.BlockName(scanA.Blocks[i].Entity.DebugName)).ToList();
+                var via = route.Skip(1).Take(route.Count - 2).Select(i => BlockCatalog.NameOf(scanA.Blocks[i])).ToList();
                 frame.Summary = "Route of " + route.Count + " blocks from A to B" + (via.Count > 0 ? " via " + BlockFilter.Summarize(via).Split(": ", 2).Last() : "");
                 return frame;
             }
@@ -101,7 +101,7 @@ internal sealed class TraceOverlay : Overlay
         var b = block.AABB;
         var c = GridMath.CellSize;
         drawing.Texts.Add((new Vector3((float)((b.Min.X + b.Max.X) / 2.0 * c), (float)((b.Max.Y + 1.5) * c), (float)((b.Min.Z + b.Max.Z) / 2.0 * c)),
-            text + ": " + BlockFilter.BlockName(block.Entity.DebugName), color));
+            text + ": " + BlockCatalog.NameOf(block), color));
     }
 }
 
@@ -120,8 +120,22 @@ internal sealed partial class InspectTools
         var aimed = placer.AlignedBlock?.Target ?? throw new InvalidOperationException("Aim at a built block (keep a block equipped)");
         if (aimed.Grid is not GridPlacementTarget target || PlacementGrid(target) is not { GridClosing: false } grid)
             throw new InvalidOperationException("Aim at a block of a built grid");
-        var block = grid.CubeBlockStorage.TryGetCubeBlock(aimed.AABB.Min) ?? throw new InvalidOperationException("The aimed block could not be resolved");
+        var block = BlockAt(grid, aimed.AABB) ?? throw new InvalidOperationException("The aimed block could not be resolved");
         return (grid, block);
+    }
+
+    /// <summary>
+    /// The block filling <paramref name="box"/>: the first of its cells the block storage resolves. Occupancy comes
+    /// from colliders, so the box's minimum corner can be empty (a slope's missing corner).
+    /// </summary>
+    internal static CubeBlockComponent? BlockAt(CubeGridComponent grid, BoundingBoxI box)
+    {
+        var storage = grid.CubeBlockStorage;
+        for (var x = box.Min.X; x <= box.Max.X; x++)
+        for (var y = box.Min.Y; y <= box.Max.Y; y++)
+        for (var z = box.Min.Z; z <= box.Max.Z; z++)
+            if (storage.TryGetCubeBlock(new Vector3I(x, y, z)) is { } block) return block;
+        return null;
     }
 
     /// <summary>First call marks A, the second marks B and traces; a third starts over with a new A.</summary>
@@ -132,7 +146,7 @@ internal sealed partial class InspectTools
         {
             if (_overlays.Current is TraceOverlay) _overlays.Stop();
             _traceA = new WeakReference<CubeBlockComponent>(block);
-            return "Trace A: " + BlockFilter.BlockName(block.Entity.DebugName) + ". Aim at B and mark again";
+            return "Trace A: " + BlockCatalog.NameOf(block) + ". Aim at B and mark again";
         }
         _traceA = null;
         if (ReferenceEquals(a, block)) throw new InvalidOperationException("A and B are the same block; aim at another block for B");

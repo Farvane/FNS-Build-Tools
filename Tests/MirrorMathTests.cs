@@ -81,6 +81,17 @@ public class MirrorMathTests
         Assert.Null(MirrorMath.ChiralAxis(full, box, other, box));
     }
 
+    [Fact]
+    public void RotatedCellsTellSameFootprintApart()
+    {
+        // A half block: bottom half of a 2x2x2 box.
+        var half = new[] { new CellBox(0, 0, 0, 1, 0, 1) };
+        var turned = Orient.FromForwardUp(Back, Up); // 180° about Y: same footprint
+        Assert.True(MirrorMath.RotatedCells(half, Orient.Identity).SetEquals(MirrorMath.RotatedCells(half, turned)));
+        var tipped = Orient.FromForwardUp(Fwd, Right); // rolled onto its side: different footprint
+        Assert.False(MirrorMath.RotatedCells(half, Orient.Identity).SetEquals(MirrorMath.RotatedCells(half, tipped)));
+    }
+
     [Theory]
     [InlineData("FNSHalfSlopedPanel2x1LeftHeavy250", "FNSHalfSlopedPanel2x1RightHeavy250")]
     [InlineData("FNSBulwarkPassageRailEndRightAccent", "FNSBulwarkPassageRailEndLeftAccent")]
