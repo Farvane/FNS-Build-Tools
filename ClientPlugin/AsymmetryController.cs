@@ -126,6 +126,7 @@ internal sealed class AsymmetryController : IDisposable
         var boxes = new List<CellBox>();
         var types = new List<object?>();
         var paints = new List<object?>();
+        var blocks = new List<Keen.Game2.Simulation.WorldObjects.CubeBlocks.CubeBlockComponent>();
         foreach (var block in grid.CubeBlockStorage.GetAllCubeBlocks())
         {
             if (block is null) continue;
@@ -133,8 +134,10 @@ internal sealed class AsymmetryController : IDisposable
             boxes.Add(new CellBox(box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z));
             types.Add(block.Definition);
             paints.Add(block.Color);
+            blocks.Add(block);
         }
-        var issues = Asymmetry.Find(boxes, types, paints, planes);
+        // A left/right counterpart in the mirror (FNS ...Left/...Right blocks) is a match, not a different block.
+        var issues = Asymmetry.Find(boxes, types, paints, planes, i => BlockCatalog.MirrorDefinition(blocks[i]));
         // Flag each block once (its first issue), keeping every missing-mirror ghost.
         var flagged = new Dictionary<int, AsymmetryKind>();
         var ghosts = new List<CellBox>();

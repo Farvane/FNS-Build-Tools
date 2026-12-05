@@ -74,3 +74,18 @@ public class AsymmetryTests
         Assert.All(issues, i => Assert.Equal(AsymmetryKind.Missing, i.Kind));
     }
 }
+
+public class AsymmetryCounterpartTests
+{
+    [Fact]
+    public void CounterpartInTheMirrorIsAMatch()
+    {
+        var boxes = new[] { new CellBox(0, 0, 0, 1, 1, 1), new CellBox(8, 0, 0, 9, 1, 1) };
+        var types = new object?[] { "Left", "Right" };
+        var paints = new object?[] { null, null };
+        object? Mirror(int i) => (string)types[i]! == "Left" ? "Right" : "Left";
+        var planes = new int?[] { 9, null, null }; // x' = 9 - x
+        Assert.Empty(Asymmetry.Find(boxes, types, paints, planes, Mirror));
+        Assert.Equal(2, Asymmetry.Find(boxes, types, paints, planes).Count); // without counterparts: different block
+    }
+}

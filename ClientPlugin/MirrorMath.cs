@@ -1,0 +1,123 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace Farvane.BuildTools;
+
+/// <summary>
+/// A 90°-step block orientation as an integer 3x3 matrix whose columns are where the block's local X, Y and Z
+/// axes point in grid axes. Built from SE2's Forward/Up: local Forward is -Z and local Up is +Y, so
+/// column Y = Up, column Z = -Forward, column X = Forward × Up.
+/// </summary>
+internal readonly record struct Orient(int M00, int M01, int M02, int M10, int M11, int M12, int M20, int M21, int M22)
+{
+    public static readonly Orient Identity = new(1, 0, 0, 0, 1, 0, 0, 0, 1);
+
+    public static Orient FromForwardUp((int X, int Y, int Z) f, (int X, int Y, int Z) u)
+    {
+        var x = (f.Y * u.Z - f.Z * u.Y, f.Z * u.X - f.X * u.Z, f.X * u.Y - f.Y * u.X); // Forward × Up = Right
+        return new Orient(x.Item1, u.X, -f.X, x.Item2, u.Y, -f.Y, x.Item3, u.Z, -f.Z);
+    }
+
+    public (int X, int Y, int Z) Forward => (-M02, -M12, -M22);
+    public (int X, int Y, int Z) Up => (M01, M11, M21);
+
+    public static Orient Diagonal(int x, int y, int z) => new(x, 0, 0, 0, y, 0, 0, 0, z);
+
+    /// <summary>Reflection across the plane normal to <paramref name="axis"/> (0 = X).</summary>
+    public static Orient Reflection(int axis) => Diagonal(axis == 0 ? -1 : 1, axis == 1 ? -1 : 1, axis == 2 ? -1 : 1);
+
+    public static Orient operator *(Orient a, Orient b) => new(
+        a.M00 * b.M00 + a.M01 * b.M10 + a.M02 * b.M20, a.M00 * b.M01 + a.M01 * b.M11 + a.M02 * b.M21, a.M00 * b.M02 + a.M01 * b.M12 + a.M02 * b.M22,
+        a.M10 * b.M00 + a.M11 * b.M10 + a.M12 * b.M20, a.M10 * b.M01 + a.M11 * b.M11 + a.M12 * b.M21, a.M10 * b.M02 + a.M11 * b.M12 + a.M12 * b.M22,
+        a.M20 * b.M00 + a.M21 * b.M10 + a.M22 * b.M20, a.M20 * b.M01 + a.M21 * b.M11 + a.M22 * b.M21, a.M20 * b.M02 + a.M21 * b.M12 + a.M22 * b.M22);
+
+    public int Determinant =>
+        M00 * (M11 * M22 - M12 * M21) - M01 * (M10 * M22 - M12 * M20) + M02 * (M10 * M21 - M11 * M20);
+
+    public (int X, int Y, int Z) Apply((int X, int Y, int Z) v) =>
+        (M00 * v.X + M01 * v.Y + M02 * v.Z, M10 * v.X + M11 * v.Y + M12 * v.Z, M20 * v.X + M21 * v.Y + M22 * v.Z);
+}
+
+/// <summary>Game-independent geometry for fix asymmetry: counterpart orientation, pivots, chirality, names.</summary>
+internal static class MirrorMath
+{
+    /// <summary>
+    /// Orientation of the left/right counterpart placed in the mirror of a block with orientation
+    /// <paramref name="o"/>: P·O·S, with P the plane reflection (grid axis) and S the reflection across the
+    /// block's own chirality axis (the counterpart is this block mirrored across that local axis). Two
+    /// reflections make a proper rotation.
+    /// </summary>
+    public static Orient CounterpartOrientation(Orient o, int planeAxis, int chiralAxis) =>
+        Orient.Reflection(planeAxis) * o * Orient.Reflection(chiralAxis);
+
+    /// <summary>The definition's local cell box rotated by <paramref name="o"/> (min and max, inclusive).</summary>
+    public static ((int X, int Y, int Z) Min, (int X, int Y, int Z) Max) RotateBox((int X, int Y, int Z) min, (int X, int Y, int Z) max, Orient o)
+    {
+        var a = o.Apply(min);
+        var b = o.Apply(max);
+        return ((Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Min(a.Z, b.Z)), (Math.Max(a.X, b.X), Math.Max(a.Y, b.Y), Math.Max(a.Z, b.Z)));
+    }
+
+    /// <summary>
+    /// The pivot cell that puts a block (definition box <paramref name="min"/>..<paramref name="max"/>, orientation
+    /// <paramref name="o"/>) exactly on <paramref name="expected"/>, matching SE2's ComputeBlockBoundsAndRotation
+    /// (bounds = pivot + rotated box). Null when the rotated box has a different size than the expected box.
+    /// </summary>
+    public static (int X, int Y, int Z)? Pivot(CellBox expected, (int X, int Y, int Z) min, (int X, int Y, int Z) max, Orient o)
+    {
+        var (rmin, rmax) = RotateBox(min, max, o);
+        if (rmax.X - rmin.X != expected.MaxX - expected.MinX || rmax.Y - rmin.Y != expected.MaxY - expected.MinY ||
+            rmax.Z - rmin.Z != expected.MaxZ - expected.MinZ) return null;
+        return (expected.MinX - rmin.X, expected.MinY - rmin.Y, expected.MinZ - rmin.Z);
+    }
+
+    /// <summary>
+    /// The local axis across which <paramref name="left"/>'s occupied cells mirror onto <paramref name="right"/>'s
+    /// (both as local cell boxes, normalised to their own definition box). Prefers X (left/right) when several fit;
+    /// null when none does.
+    /// </summary>
+    public static int? ChiralAxis(IReadOnlyList<CellBox> left, CellBox leftBox, IReadOnlyList<CellBox> right, CellBox rightBox)
+    {
+        var target = Cells(right, rightBox);
+        var fits = new List<int>();
+        for (var axis = 0; axis < 3; axis++)
+        {
+            var size = axis == 0 ? leftBox.MaxX - leftBox.MinX : axis == 1 ? leftBox.MaxY - leftBox.MinY : leftBox.MaxZ - leftBox.MinZ;
+            var mirrored = Cells(left, leftBox).Select(c => axis switch
+            {
+                0 => (size - c.X, c.Y, c.Z),
+                1 => (c.X, size - c.Y, c.Z),
+                _ => (c.X, c.Y, size - c.Z),
+            }).ToHashSet();
+            if (mirrored.SetEquals(target)) fits.Add(axis);
+        }
+        if (fits.Count == 0) return null;
+        return fits.Contains(0) ? 0 : fits[0];
+    }
+
+    private static HashSet<(int X, int Y, int Z)> Cells(IReadOnlyList<CellBox> boxes, CellBox origin)
+    {
+        var cells = new HashSet<(int, int, int)>();
+        foreach (var b in boxes)
+            for (var x = b.MinX; x <= b.MaxX; x++)
+            for (var y = b.MinY; y <= b.MaxY; y++)
+            for (var z = b.MinZ; z <= b.MaxZ; z++)
+                cells.Add((x - origin.MinX, y - origin.MinY, z - origin.MinZ));
+        return cells;
+    }
+
+    private static readonly Regex Hands = new(@"Left|Right|(?<![A-Z])LH(?![a-z])|(?<![A-Z])RH(?![a-z])", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The counterpart block name: every "Left"↔"Right" and whole-token "LH"↔"RH" swapped
+    /// ("FNSHalfSlopedPanel2x1LeftHeavy250" → "...RightHeavy250"). Null when the name has no hand.
+    /// Single letters (L/R) are not swapped: "OPC_Battery_L1" is a level, not a hand.
+    /// </summary>
+    public static string? CounterpartName(string name)
+    {
+        var swapped = Hands.Replace(name, m => m.Value switch { "Left" => "Right", "Right" => "Left", "LH" => "RH", _ => "LH" });
+        return swapped == name ? null : swapped;
+    }
+}

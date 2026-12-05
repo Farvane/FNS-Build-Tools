@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Farvane.BuildTools;
@@ -37,7 +38,12 @@ public static class Asymmetry
     /// Type and paint are compared with Equals; null paint means "unpainted".
     /// </summary>
     public static List<AsymmetryIssue> Find(IReadOnlyList<CellBox> boxes, IReadOnlyList<object?> types,
-        IReadOnlyList<object?> paints, int?[] planes)
+        IReadOnlyList<object?> paints, int?[] planes) => Find(boxes, types, paints, planes, null);
+
+    /// <param name="mirrorType">The type expected in a block's mirror (its left/right counterpart), or null for the
+    /// block's own type. A counterpart in the mirror is then a match, the same type a "different block".</param>
+    public static List<AsymmetryIssue> Find(IReadOnlyList<CellBox> boxes, IReadOnlyList<object?> types,
+        IReadOnlyList<object?> paints, int?[] planes, Func<int, object?>? mirrorType)
     {
         var index = new Dictionary<CellBox, int>(boxes.Count);
         for (var i = 0; i < boxes.Count; i++) index[boxes[i]] = i;
@@ -50,7 +56,7 @@ public static class Asymmetry
                 var expected = Mirror(boxes[i], axis, distance);
                 if (!index.TryGetValue(expected, out var j))
                     issues.Add(new AsymmetryIssue(i, axis, AsymmetryKind.Missing, expected));
-                else if (!Equals(types[i], types[j]))
+                else if (!Equals(mirrorType?.Invoke(i) ?? types[i], types[j]))
                     issues.Add(new AsymmetryIssue(i, axis, AsymmetryKind.DifferentBlock, expected));
                 else if (!Equals(paints[i], paints[j]))
                     issues.Add(new AsymmetryIssue(i, axis, AsymmetryKind.DifferentPaint, expected));
