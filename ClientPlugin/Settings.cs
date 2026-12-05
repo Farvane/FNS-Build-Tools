@@ -9,6 +9,9 @@ public sealed class Settings
 {
     public bool HotkeysEnabled { get; set; } = true;
 
+    /// <summary>Conveyor view: opacity of everything that is not a conveyor block, 0 (hidden) to 1 (solid).</summary>
+    public float GhostOpacity { get; set; } = 0.25f;
+
     /// <summary>Home Grid refuses to land on other grids at the origin.</summary>
     public bool HomeClearanceCheck { get; set; } = true;
 

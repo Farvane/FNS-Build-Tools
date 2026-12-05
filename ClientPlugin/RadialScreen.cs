@@ -91,6 +91,7 @@ internal sealed class RadialScreen : ScreenView
         new("Check", _ => new RadialItem[]
         {
             new("Asymmetry finder (toggle)", p => p.RunSync(x => x.Asymmetry.Toggle())),
+            new("Conveyor view (toggle)", p => p.RunSync(x => x.Conveyors.Toggle())),
         }),
         new("View", _ =>
         {

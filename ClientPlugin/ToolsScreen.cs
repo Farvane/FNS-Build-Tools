@@ -33,6 +33,9 @@ internal sealed class ToolsScreen : ScreenView
     private readonly StackPanel _presets = new() { Spacing = 6 };
     private readonly TextBox _presetName = new() { Width = 260, Watermark = "Preset name" };
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _opacitySave = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private readonly Slider _ghostOpacity = new() { Minimum = 0, Maximum = 100, SmallChange = 5, LargeChange = 10, TickFrequency = 5, IsSnapToTickEnabled = true, Width = 320 };
+    private bool _loadingOpacity;
 
     public ToolsScreen()
     {
@@ -51,6 +54,32 @@ internal sealed class ToolsScreen : ScreenView
         measure.Children.Add(PluginAction("Centerline readout", p => p.Measure.ToggleReadout()));
         measure.Children.Add(PluginAction("Clear marks", p => p.Measure.ClearMarks()));
         measure.Children.Add(PluginAction("Asymmetry finder (toggle)", p => p.Asymmetry.Toggle()));
+        var conveyors = new WrapPanel();
+        conveyors.Children.Add(PluginAction("Conveyor view (toggle)", p => p.Conveyors.Toggle()));
+        var opacityRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        opacityRow.Children.Add(new TextBlock { Text = "Ghost opacity (%)", VerticalAlignment = VerticalAlignment.Center, Width = 150 });
+        opacityRow.Children.Add(_ghostOpacity);
+        // Live while dragging; saved to settings.json half a second after the last change.
+        _ghostOpacity.PropertyChanged += (_, args) =>
+        {
+            if (args.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty || _loadingOpacity || DataContext is not ToolsScreenModel m) return;
+            m.Plugin.Conveyors.Opacity = (float)(_ghostOpacity.Value / 100);
+            _opacitySave.Stop();
+            _opacitySave.Start();
+        };
+        _opacitySave.Tick += (_, _) =>
+        {
+            _opacitySave.Stop();
+            if (DataContext is not ToolsScreenModel m) return;
+            try
+            {
+                m.Plugin.SetGhostOpacity((float)(_ghostOpacity.Value / 100));
+            }
+            catch (Exception error)
+            {
+                _feedback.Text = "Opacity not saved (" + error.GetType().Name + ")";
+            }
+        };
         var clear = new WrapPanel();
         clear.Children.Add(Action("Clear all planes", s => s.Clear(All)));
         var home = new WrapPanel();
@@ -90,7 +119,7 @@ internal sealed class ToolsScreen : ScreenView
 
         var panel = new StackPanel { Margin = new Thickness(30), Spacing = 18 };
         panel.Children.Add(new TextBlock { Text = "[FNS] GRIDWORX - Build Tools", FontSize = 25, TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new TextBlock { Text = "v" + Plugin.Version + " preview • " + SymmetryController.BuildNote + " • Symmetry CoG/CoR • Home Grid • Freeze • Measure • Asymmetry • Nudge/Presets • Views • Thrust • Naming", TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = "v" + Plugin.Version + " preview • " + SymmetryController.BuildNote + " • Symmetry CoG/CoR • Home Grid • Freeze • Measure • Asymmetry • Conveyors • Nudge/Presets • Views • Thrust • Naming", TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(new TextBlock
         {
             Text = "With a block equipped, look at a grid, then open this screen. CoG is the center of the grid's block bounding box.",
@@ -113,6 +142,13 @@ internal sealed class ToolsScreen : ScreenView
             TextWrapping = TextWrapping.Wrap
         });
         panel.Children.Add(measure);
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Conveyor view (Ctrl+Alt+Insert): look at a grid and toggle. Everything except conveyor blocks turns into a ghost (set how see-through below); each conveyor network gets its own colour, the largest first, and isolated blocks pulse red. With a block equipped, outlines mark ports: red = touching but not linked, yellow = waiting for construction, orange = near miss (a free port facing a free port close by), grey = open end of a tube. Only your view changes.",
+            TextWrapping = TextWrapping.Wrap
+        });
+        panel.Children.Add(conveyors);
+        panel.Children.Add(opacityRow);
         panel.Children.Add(new TextBlock
         {
             Text = "Home grid: move the grid (and anything on its rotors, pistons, hinges and connectors) so its center is at world 0,0,0, square to the world axes. You move with it. A moving grid (or you) is stopped first. Refuses if another grid is in the way. Needs admin rights (fine in single-player).",
@@ -291,6 +327,9 @@ internal sealed class ToolsScreen : ScreenView
             else if (model.Plugin.SettingsFile is { } file) lines += "\nCustomize in " + file;
             _hotkeys.Text = lines;
             RebuildPresets(model.Plugin);
+            _loadingOpacity = true;
+            _ghostOpacity.Value = Math.Round(model.Plugin.Conveyors.Opacity * 100);
+            _loadingOpacity = false;
         }
         Refresh();
         _timer.Start();
@@ -299,6 +338,18 @@ internal sealed class ToolsScreen : ScreenView
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _timer.Stop();
+        if (_opacitySave.IsEnabled && DataContext is ToolsScreenModel pending)
+        {
+            _opacitySave.Stop();
+            try
+            {
+                pending.Plugin.SetGhostOpacity((float)(_ghostOpacity.Value / 100));
+            }
+            catch (Exception)
+            {
+                // The live value stays for this session.
+            }
+        }
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -326,7 +377,8 @@ internal sealed class ToolsScreen : ScreenView
         {
             _info.Text = model.Plugin.Symmetry.Info() + FreezeLine(model.Plugin);
             _status.Text = model.Plugin.Symmetry.Status +
-                (model.Plugin.Asymmetry.Summary is { } asym ? Environment.NewLine + "Asymmetry finder (live): " + asym : "");
+                (model.Plugin.Asymmetry.Summary is { } asym ? Environment.NewLine + "Asymmetry finder (live): " + asym : "") +
+                (model.Plugin.Conveyors.Summary is { } conv ? Environment.NewLine + "Conveyor view (live): " + conv : "");
         }
         catch (Exception error)
         {

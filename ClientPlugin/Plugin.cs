@@ -16,7 +16,7 @@ namespace Farvane.BuildTools;
 public sealed class Plugin : IPlugin, IDisposable
 {
     public const string Name = "FNSBuildTools";
-    internal const string Version = "0.10.1";
+    internal const string Version = "0.11.0";
     private const string Label = "[FNS Build Tools] ";
     private static readonly int[] All = { 0, 1, 2 };
 
@@ -30,6 +30,7 @@ public sealed class Plugin : IPlugin, IDisposable
     internal FreezeController Freeze { get; }
     internal MeasureController Measure { get; }
     internal AsymmetryController Asymmetry { get; }
+    internal ConveyorViewController Conveyors { get; private set; } = null!;
     internal ThrustController Thrust { get; }
     internal HotkeyController? Hotkeys { get; }
     internal string? SettingsFile { get; }
@@ -72,6 +73,7 @@ public sealed class Plugin : IPlugin, IDisposable
         }
         _settings = settings;
         Home.ClearanceCheck = settings.HomeClearanceCheck;
+        Conveyors = new ConveyorViewController(Symmetry, settings.GhostOpacity);
         if (!Symmetry.IsSupported) return;
         try
         {
@@ -87,6 +89,7 @@ public sealed class Plugin : IPlugin, IDisposable
                     [HotkeyActions.ClearWidth] = () => Toast(Measure.ClearWidthHere),
                     [HotkeyActions.CenterlineReadout] = () => Toast(Measure.ToggleReadout),
                     [HotkeyActions.FindAsymmetry] = () => Toast(Asymmetry.Toggle),
+                    [HotkeyActions.ConveyorView] = () => Toast(Conveyors.Toggle),
                     [HotkeyActions.NudgeAway] = () => Toast(() => Symmetry.NudgeFacing(1)),
                     [HotkeyActions.NudgeToward] = () => Toast(() => Symmetry.NudgeFacing(-1)),
                     [HotkeyActions.NudgeAwayCell] = () => Toast(() => Symmetry.NudgeFacing(2)),
@@ -134,6 +137,13 @@ public sealed class Plugin : IPlugin, IDisposable
         return "Deleted \"" + name + "\"";
     }
 
+    /// <summary>Sets the conveyor view's ghost opacity (live) and saves it.</summary>
+    internal void SetGhostOpacity(float opacity)
+    {
+        Conveyors.Opacity = opacity;
+        if (SettingsFile is not null) StoreSettings(s => s.GhostOpacity = Conveyors.Opacity);
+    }
+
     private void StoreSettings(Action<Settings> change)
     {
         if (SettingsFile is null) throw new InvalidOperationException(SettingsError ?? "Settings are unavailable");
@@ -142,6 +152,7 @@ public sealed class Plugin : IPlugin, IDisposable
         next.Hotkeys = _settings.Hotkeys;
         next.HotkeysEnabled = _settings.HotkeysEnabled;
         next.HomeClearanceCheck = _settings.HomeClearanceCheck;
+        next.GhostOpacity = _settings.GhostOpacity;
         next.PlanePresets = new Dictionary<string, int?[]>(_settings.PlanePresets, StringComparer.Ordinal);
         change(next);
         next.Save(SettingsFile);
@@ -268,6 +279,7 @@ public sealed class Plugin : IPlugin, IDisposable
         Measure.Dispose();
         Freeze.Dispose();
         Asymmetry.Dispose();
+        Conveyors?.Dispose();
         Symmetry.Dispose();
     }
 }
