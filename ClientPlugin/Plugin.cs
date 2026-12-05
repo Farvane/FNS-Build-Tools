@@ -76,6 +76,8 @@ public sealed class Plugin : IPlugin, IDisposable
         Home.ClearanceCheck = settings.HomeClearanceCheck;
         Overlays = new OverlayController(Symmetry, settings.GhostOpacity);
         Inspect = new InspectTools(Overlays, Symmetry);
+        Inspect.DataFolder = SettingsFile is null ? null : Path.GetDirectoryName(Path.GetDirectoryName(SettingsFile));
+        if (_worldSelection is { } selection) Inspect.AddToSelection = blocks => selection.Add(blocks);
         if (!Symmetry.IsSupported) return;
         try
         {

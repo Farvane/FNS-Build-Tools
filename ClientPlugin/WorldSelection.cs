@@ -78,6 +78,22 @@ internal sealed class WorldSelection : IDisposable
     internal IReadOnlyList<(string Name, object Target)> Snapshot() => Volatile.Read(ref _selected)
         .Select(block => (CurrentName(block.Component, block.Entity), (object)block.Entity)).ToList();
 
+    /// <summary>Adds functional blocks (find-blocks results) to the selection; returns how many were new.</summary>
+    internal int Add(IEnumerable<(Entity Entity, FunctionalBlockComponent Component, Entity Grid, BoundingBoxI Cells)> blocks)
+    {
+        var selected = Volatile.Read(ref _selected).ToList();
+        var added = 0;
+        foreach (var (entity, component, grid, cells) in blocks)
+        {
+            if (selected.Any(b => ReferenceEquals(b.Entity, entity))) continue;
+            selected.Add(new SelectedBlock(entity, component, new WeakReference<Entity>(grid), cells));
+            added++;
+        }
+        Volatile.Write(ref _selected, selected.ToArray());
+        Diag.Info("Added " + added + " found block(s) to the selection; " + selected.Count + " selected.");
+        return added;
+    }
+
     internal void Clear()
     {
         Volatile.Write(ref _selected, Array.Empty<SelectedBlock>());

@@ -20,6 +20,7 @@
     <Compile Include="../ClientPlugin/ConveyorAnalysis.cs" Link="ConveyorAnalysis.cs" />
     <Compile Include="../ClientPlugin/Look.cs" Link="Look.cs" />
     <Compile Include="../ClientPlugin/Section.cs" Link="Section.cs" />
+    <Compile Include="../ClientPlugin/BlockFilter.cs" Link="BlockFilter.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
