@@ -63,6 +63,8 @@ internal sealed class ToolsScreen : ScreenView
         _ghostOpacity.PropertyChanged += (_, args) =>
         {
             if (args.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty || _loadingOpacity || DataContext is not ToolsScreenModel m) return;
+            // The slider template re-sets its value after loading; only a real change counts.
+            if (Math.Abs(_ghostOpacity.Value - m.Plugin.Conveyors.Opacity * 100) < 0.5) return;
             m.Plugin.Conveyors.Opacity = (float)(_ghostOpacity.Value / 100);
             _opacitySave.Stop();
             _opacitySave.Start();

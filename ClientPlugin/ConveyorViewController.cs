@@ -31,8 +31,8 @@ namespace Farvane.BuildTools;
 /// Conveyor view: on the target grid, every armour sector and every block without a conveyor component
 /// is drawn as a ghost (live opacity), each conveyor network gets its own highlight colour, and port
 /// problems are outlined. Client-side rendering only: nothing replicates, nothing is saved, collision is
-/// unchanged. The conveyor groups come from the client's own ConveyorSystemComponent (the client builds
-/// the same graph as the server in SE2 4.0.0.3169), so this also works for multiplayer clients.
+/// unchanged. The conveyor groups come from the client's own ConveyorSystemComponent: in single-player on
+/// SE2 4.0.0.3169 the client builds the same graph as the server. Multiplayer is not validated.
 /// </summary>
 internal sealed class ConveyorViewController : IDisposable
 {
@@ -119,6 +119,14 @@ internal sealed class ConveyorViewController : IDisposable
         }
         if (_unavailable is not null) throw new InvalidOperationException(_unavailable);
         _context.RequireTarget(out var grid);
+        return ToggleFor(grid);
+    }
+
+    /// <summary>Turns the view on for <paramref name="grid"/> (test seam: se-mcp cannot aim a block placer).</summary>
+    internal string ToggleFor(CubeGridComponent grid)
+    {
+        if (IsOn) Stop();
+        if (_unavailable is not null) throw new InvalidOperationException(_unavailable);
         var view = new View(grid, _opacity);
         var snapshot = view.Rescan();
         _view = view;
@@ -292,7 +300,7 @@ internal sealed class ConveyorViewController : IDisposable
                 var index = blocks.Count;
                 blocks.Add(new ConveyorBlock(network, block.BuildProgress >= 1f,
                     entity.TryGet<MechanicalConveyorComponent>(default) is not null,
-                    entity.TryGet<InventoryComponent>(default) is null,
+                    IsTransport(block),
                     box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z));
                 conveyorIndex[block] = index;
                 renders.Add(render!);
@@ -367,14 +375,46 @@ internal sealed class ConveyorViewController : IDisposable
             _sectors.IntersectWith(current);
         }
 
+        /// <summary>Gives everything back its normal look. One failure (a sector disposed by a re-mesh, a block
+        /// gone with its grid) must not leave the rest ghosted, so each item is reset on its own.</summary>
         public void Restore()
         {
-            foreach (var h in _highlights) h.Dispose();
+            var failures = 0;
+            Exception? first = null;
+            void Try(Action reset)
+            {
+                try
+                {
+                    reset();
+                }
+                catch (Exception error)
+                {
+                    failures++;
+                    first ??= error;
+                }
+            }
+            foreach (var h in _highlights) Try(h.Dispose);
+            foreach (var block in _blocks.Keys) Try(() => Model(block)?.SetOpacity(1f));
+            foreach (var sector in _sectors) Try(() => sector.SetOpacity(1f));
             _highlights.Clear();
-            foreach (var block in _blocks.Keys) Model(block)?.SetOpacity(1f);
             _blocks.Clear();
-            foreach (var sector in _sectors) sector.SetOpacity(1f);
             _sectors.Clear();
+            if (failures > 0)
+                Log.Default.WriteLine(Label + "Conveyor view: " + failures + " item(s) could not be reset (" +
+                    first!.GetType().Name + " " + first.Message + "); they were likely already gone");
+        }
+
+        /// <summary>
+        /// Pure transport (tube, junction, sorter): no inventory, and either a stock "Conveyor*" block or not a
+        /// functional block. Tanks, thrusters and generators have conveyor ports but are endpoints, so their
+        /// spare ports are not dead ends.
+        /// </summary>
+        private static bool IsTransport(CubeBlockComponent block)
+        {
+            var entity = block.Entity;
+            if (entity.TryGet<InventoryComponent>(default) is not null) return false;
+            return block is not FunctionalBlockComponent ||
+                (entity.DebugName?.StartsWith("Conveyor", StringComparison.OrdinalIgnoreCase) ?? false);
         }
 
         private static ModelEntity? Model(BlockRenderComponent block)
