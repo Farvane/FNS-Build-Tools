@@ -16,6 +16,7 @@ using Keen.Game2.Simulation.WorldObjects.CubeGrids;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids.ResourceDistribution.Conveyors;
 using Keen.Game2.Simulation.WorldObjects.Items;
 using Keen.VRage.Core;
+using Keen.VRage.Core.Game.Components;
 using Keen.VRage.Core.Game.Data;
 using Keen.VRage.Game.Client.Armor.Systems;
 using Keen.VRage.Game.Client.Render;
@@ -28,8 +29,9 @@ using Keen.VRage.Render.Data;
 namespace Farvane.BuildTools;
 
 /// <summary>
-/// Conveyor view: on the target grid, every armour sector and every block without a conveyor component
-/// is drawn as a ghost (live opacity), each conveyor network gets its own highlight colour, and port
+/// Conveyor view: on the target grid and its ship group (subgrids on rotors, pistons and hinges, and
+/// connector-docked grids), every armour sector, every block without a conveyor component and those blocks'
+/// subparts are drawn as ghosts (live opacity), each conveyor network gets its own highlight colour, and port
 /// problems are outlined. Client-side rendering only: nothing replicates, nothing is saved, collision is
 /// unchanged. The conveyor groups come from the client's own ConveyorSystemComponent: in single-player on
 /// SE2 4.0.0.3169 the client builds the same graph as the server. Multiplayer is not validated.
@@ -45,6 +47,7 @@ internal sealed class ConveyorViewController : IDisposable
     private static readonly AccessTools.FieldRef<ConveyorSystemComponent, List<ConveyorGroup>> Groups =
         Reflect.FieldRef<ConveyorSystemComponent, List<ConveyorGroup>>("_groups");
     private static readonly FieldInfo? RendererField = AccessTools.Field(typeof(BlockRenderComponent), "_renderer");
+    private static readonly FieldInfo? SubpartRendererField = AccessTools.Field(typeof(BlockSubpartRenderComponent), "_renderer");
     private static readonly FieldInfo? SectorRecordsField = AccessTools.Field(typeof(ArmorRenderComponent), "_sectorUpdateRecords");
 
     // Network colours, largest network first (FNS blue, OPC orange, then distinct hues).
@@ -78,6 +81,7 @@ internal sealed class ConveyorViewController : IDisposable
         try
         {
             if (RendererField is null) throw new InvalidOperationException("BlockRenderComponent._renderer not found");
+            if (SubpartRendererField is null) throw new InvalidOperationException("BlockSubpartRenderComponent._renderer not found");
             if (SectorRecordsField is null) throw new InvalidOperationException("ArmorRenderComponent._sectorUpdateRecords not found");
             var draw = AccessTools.Method(typeof(BlockPlacerEntityComponent), "DrawBlockPlacement", Type.EmptyTypes)
                 ?? throw new InvalidOperationException("Block placer draw hook not found");
@@ -197,23 +201,27 @@ internal sealed class ConveyorViewController : IDisposable
     private void Draw(BlockPlacerEntityComponent placer)
     {
         var snapshot = Volatile.Read(ref _snapshot);
-        if (snapshot is null || snapshot.Marks.Length == 0 || !snapshot.Grid.TryGetTarget(out var grid)) return;
+        if (snapshot is null || snapshot.Marks.Length == 0) return;
         var ui3d = Ui3d(placer);
         if (ui3d is null) return;
-        var wt = EntityTransformFunctions.GetWorldTransform(grid.Entity.Data);
         var drawn = 0;
-        foreach (var (cell, state) in snapshot.Marks)
+        foreach (var (gridRef, marks) in snapshot.Marks)
         {
-            if (drawn++ >= MaxDrawn) break;
-            var color = state switch
+            if (!gridRef.TryGetTarget(out var grid) || grid.GridClosing) continue;
+            var wt = EntityTransformFunctions.GetWorldTransform(grid.Entity.Data);
+            foreach (var (cell, state) in marks)
             {
-                PortState.NotLinked => ColorNotLinked,
-                PortState.UnderConstruction => ColorBuilding,
-                PortState.NearMiss => ColorNearMiss,
-                _ => ColorOpenEnd,
-            };
-            UI3DDefaultRendering.DrawSelectionOutline(ui3d, CubeGridCoords.GridToWorldOriented(new BoundingBoxI(cell, cell), wt),
-                color, 3f, ColorBehind, 1f, 0.2f);
+                if (drawn++ >= MaxDrawn) return;
+                var color = state switch
+                {
+                    PortState.NotLinked => ColorNotLinked,
+                    PortState.UnderConstruction => ColorBuilding,
+                    PortState.NearMiss => ColorNearMiss,
+                    _ => ColorOpenEnd,
+                };
+                UI3DDefaultRendering.DrawSelectionOutline(ui3d, CubeGridCoords.GridToWorldOriented(new BoundingBoxI(cell, cell), wt),
+                    color, 3f, ColorBehind, 1f, 0.2f);
+            }
         }
     }
 
@@ -224,149 +232,172 @@ internal sealed class ConveyorViewController : IDisposable
         if (ReferenceEquals(_instance, this)) _instance = null;
     }
 
-    private sealed record Snapshot(WeakReference<CubeGridComponent> Grid, (Vector3I Cell, PortState State)[] Marks, string Summary);
+    private sealed record Snapshot((WeakReference<CubeGridComponent> Grid, (Vector3I Cell, PortState State)[] Marks)[] Marks, string Summary);
 
-    /// <summary>The live state of one grid's conveyor view: what is ghosted and highlighted.</summary>
+    /// <summary>
+    /// The live state of one conveyor view: the target grid plus every grid in its ship group (rotors, pistons,
+    /// hinges and connectors, the same set Home Grid moves), and what is ghosted and highlighted on them.
+    /// </summary>
     private sealed class View
     {
-        private readonly WeakReference<CubeGridComponent> _grid;
+        private readonly WeakReference<CubeGridComponent> _root;
         private float _opacity;
-        private int _version;
-        // Ghosted block renderers with the render id they were ghosted at (a rebuilt model has a new id).
-        private readonly Dictionary<BlockRenderComponent, RenderId> _blocks = new(ReferenceEqualityComparer.Instance);
+        // Each grid in the group with the block storage version it was scanned at.
+        private readonly List<(WeakReference<CubeGridComponent> Grid, int Version)> _grids = new();
+        // Ghosted models (block or subpart render component) with the render id they were ghosted at;
+        // a rebuilt model gets a new id and is ghosted again.
+        private readonly Dictionary<object, RenderId> _models = new(ReferenceEqualityComparer.Instance);
         private readonly HashSet<ArmorRenderSector> _sectors = new(ReferenceEqualityComparer.Instance);
         private readonly List<IDisposable> _highlights = new();
 
         public View(CubeGridComponent grid, float opacity)
         {
-            _grid = new WeakReference<CubeGridComponent>(grid);
+            _root = new WeakReference<CubeGridComponent>(grid);
             _opacity = opacity;
-            _version = grid.CubeBlockStorage.Version - 1;
         }
 
-        public bool Alive => _grid.TryGetTarget(out var g) && !g.GridClosing;
+        public bool Alive => _root.TryGetTarget(out var g) && !g.GridClosing;
 
-        public bool Changed => _grid.TryGetTarget(out var g) && g.CubeBlockStorage.Version != _version;
+        /// <summary>A grid in the group changed its blocks, or a grid joined or left the group.</summary>
+        public bool Changed
+        {
+            get
+            {
+                if (!_root.TryGetTarget(out var root)) return false;
+                foreach (var (gridRef, version) in _grids)
+                    if (!gridRef.TryGetTarget(out var g) || g.GridClosing || g.CubeBlockStorage.Version != version) return true;
+                var current = GroupOf(root);
+                return current.Count != _grids.Count ||
+                    current.Any(g => !_grids.Any(k => k.Grid.TryGetTarget(out var known) && ReferenceEquals(known, g)));
+            }
+        }
 
         public void SetOpacity(float opacity)
         {
             _opacity = opacity;
-            foreach (var block in _blocks.Keys.ToList())
-                if (Model(block) is { } model)
+            foreach (var owner in _models.Keys.ToList())
+                if (Model(owner) is { } model)
                 {
                     model.SetOpacity(opacity);
-                    _blocks[block] = model.Id;
+                    _models[owner] = model.Id;
                 }
             foreach (var sector in _sectors) sector.SetOpacity(opacity);
         }
 
-        /// <summary>Re-reads blocks, networks and ports; re-applies ghosts and highlights.</summary>
+        /// <summary>Re-reads grids, blocks, networks and ports; re-applies ghosts and highlights.</summary>
         public Snapshot Rescan()
         {
-            if (!_grid.TryGetTarget(out var grid)) throw new InvalidOperationException("The grid is gone");
-            _version = grid.CubeBlockStorage.Version;
+            if (!_root.TryGetTarget(out var root)) throw new InvalidOperationException("The grid is gone");
             foreach (var h in _highlights) h.Dispose();
             _highlights.Clear();
+            var grids = GroupOf(root);
+            _grids.Clear();
+            foreach (var g in grids) _grids.Add((new WeakReference<CubeGridComponent>(g), g.CubeBlockStorage.Version));
 
-            var system = grid.Entity.TryGet<ConveyorSystemComponent>(default)
-                ?? throw new InvalidOperationException("This grid has no conveyor system");
-            var networkOf = new Dictionary<object, int>();
-            var id = 0;
-            foreach (var group in Groups(system) ?? new List<ConveyorGroup>())
+            var networkOf = Networks(grids);
+            var allBlocks = new List<ConveyorBlock>();
+            var allVerdicts = new List<PortVerdict>();
+            var allRenders = new List<BlockRenderComponent?>();
+            var ghosts = new List<object>();
+            var marks = new List<(WeakReference<CubeGridComponent>, (Vector3I, PortState)[])>();
+            var isolatedId = -1;
+            foreach (var grid in grids)
             {
-                foreach (var member in group.Blocks) networkOf[member] = id;
-                id++;
-            }
-            var pipeable = system.Configuration.PipeableDummies;
-
-            var blocks = new List<ConveyorBlock>();
-            var ports = new List<ConveyorPort>();
-            var conveyorIndex = new Dictionary<CubeBlockComponent, int>(ReferenceEqualityComparer.Instance);
-            var renders = new List<BlockRenderComponent>();
-            var ghosts = new List<BlockRenderComponent>();
-            foreach (var block in grid.CubeBlockStorage.GetAllCubeBlocks())
-            {
-                if (block is null) continue;
-                var entity = block.Entity;
-                var render = entity.TryGet<BlockRenderComponent>(default);
-                var conveyor = entity.TryGet<ConveyorComponent>(default);
-                if (conveyor is null)
+                var pipeable = grid.Entity.TryGet<ConveyorSystemComponent>(default)?.Configuration.PipeableDummies;
+                var blocks = new List<ConveyorBlock>();
+                var ports = new List<ConveyorPort>();
+                var conveyorIndex = new Dictionary<CubeBlockComponent, int>(ReferenceEqualityComparer.Instance);
+                foreach (var block in grid.CubeBlockStorage.GetAllCubeBlocks())
                 {
-                    if (render is not null) ghosts.Add(render);
-                    continue;
+                    if (block is null) continue;
+                    var entity = block.Entity;
+                    var render = entity.TryGet<BlockRenderComponent>(default);
+                    var conveyor = pipeable is null ? null : entity.TryGet<ConveyorComponent>(default);
+                    if (conveyor is null)
+                    {
+                        if (render is not null) ghosts.Add(render);
+                        CollectSubparts(entity, ghosts);
+                        continue;
+                    }
+                    var box = block.AABB;
+                    // A block in no group gets a network of its own.
+                    var network = networkOf.TryGetValue(entity.DEntity, out var n) ? n : isolatedId--;
+                    var index = blocks.Count;
+                    var placement = entity.Data.Get<RelativeTransform>();
+                    var portCount = 0;
+                    foreach (var dummy in conveyor.Model.Definition.Dummies)
+                    {
+                        if (!pipeable!.Contains(dummy.Type)) continue;
+                        var p = RelativeTransform.Transform(dummy.Transform.Transform.Position, placement);
+                        ports.Add(new ConveyorPort(index, p.X, p.Y, p.Z));
+                        portCount++;
+                    }
+                    blocks.Add(new ConveyorBlock(network, block.BuildProgress >= 1f,
+                        entity.TryGet<MechanicalConveyorComponent>(default) is not null,
+                        portCount == 2 && IsTransport(block),
+                        box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z));
+                    conveyorIndex[block] = index;
+                    allRenders.Add(render);
                 }
-                var box = block.AABB;
-                var network = networkOf.TryGetValue(entity.DEntity, out var n) ? n : -1 - blocks.Count; // ungrouped: own network
-                var index = blocks.Count;
-                var placement = entity.Data.Get<RelativeTransform>();
-                var portCount = 0;
-                foreach (var dummy in conveyor.Model.Definition.Dummies)
+                var storage = grid.CubeBlockStorage;
+                var verdicts = ConveyorAnalysis.Classify(blocks, ports, (x, y, z) =>
                 {
-                    if (!pipeable.Contains(dummy.Type)) continue;
-                    var p = RelativeTransform.Transform(dummy.Transform.Transform.Position, placement);
-                    ports.Add(new ConveyorPort(index, p.X, p.Y, p.Z));
-                    portCount++;
-                }
-                blocks.Add(new ConveyorBlock(network, block.BuildProgress >= 1f,
-                    entity.TryGet<MechanicalConveyorComponent>(default) is not null,
-                    portCount == 2 && IsTransport(block),
-                    box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z));
-                conveyorIndex[block] = index;
-                renders.Add(render!);
+                    var occupant = storage.TryGetCubeBlock(new Vector3I(x, y, z));
+                    if (occupant is null) return ConveyorAnalysis.Empty;
+                    return conveyorIndex.TryGetValue(occupant, out var i) ? i : ConveyorAnalysis.OtherBlock;
+                });
+                allBlocks.AddRange(blocks);
+                allVerdicts.AddRange(verdicts);
+                var gridMarks = verdicts
+                    .Where(v => v.State is PortState.NotLinked or PortState.UnderConstruction or PortState.NearMiss or PortState.OpenEnd)
+                    .Select(v => (new Vector3I(v.CellX, v.CellY, v.CellZ), v.State))
+                    .Distinct()
+                    .ToArray();
+                if (gridMarks.Length > 0) marks.Add((new WeakReference<CubeGridComponent>(grid), gridMarks));
             }
 
-            var storage = grid.CubeBlockStorage;
-            var verdicts = ConveyorAnalysis.Classify(blocks, ports, (x, y, z) =>
+            // Network colours across the whole group; isolated blocks pulse red.
+            var ranks = ConveyorAnalysis.RankNetworks(allBlocks);
+            for (var i = 0; i < allBlocks.Count; i++)
             {
-                var occupant = storage.TryGetCubeBlock(new Vector3I(x, y, z));
-                if (occupant is null) return ConveyorAnalysis.Empty;
-                return conveyorIndex.TryGetValue(occupant, out var i) ? i : ConveyorAnalysis.OtherBlock;
-            });
-
-            // Network colours: highlight each conveyor block; isolated blocks pulse red.
-            var ranks = ConveyorAnalysis.RankNetworks(blocks);
-            for (var i = 0; i < blocks.Count; i++)
-            {
-                if (renders[i] is not IHighlightable highlightable) continue;
-                var rank = ranks[blocks[i].Network];
+                if (allRenders[i] is not IHighlightable highlightable) continue;
+                var rank = ranks[allBlocks[i].Network];
                 var properties = rank < 0
                     ? new HighlightProperties(IsolatedColor, 1f)
                     : new HighlightProperties(NetworkColors[rank % NetworkColors.Length], 0f);
                 if (highlightable.AddHighlight(properties, null) is { } handle) _highlights.Add(handle);
             }
 
-            // Ghost everything that is not a conveyor block; un-ghost blocks that became conveyors.
-            var keep = new HashSet<BlockRenderComponent>(ghosts, ReferenceEqualityComparer.Instance);
-            foreach (var stale in _blocks.Keys.Where(b => !keep.Contains(b)).ToList())
+            // Ghost everything that is not a conveyor block; give back what no longer needs it.
+            var keep = new HashSet<object>(ghosts, ReferenceEqualityComparer.Instance);
+            foreach (var stale in _models.Keys.Where(o => !keep.Contains(o)).ToList())
             {
                 Model(stale)?.SetOpacity(1f);
-                _blocks.Remove(stale);
+                _models.Remove(stale);
             }
             foreach (var ghost in ghosts)
-                if (!_blocks.ContainsKey(ghost)) _blocks[ghost] = default;
+                if (!_models.ContainsKey(ghost)) _models[ghost] = default;
             KeepGhosted();
 
-            var marks = verdicts
-                .Where(v => v.State is PortState.NotLinked or PortState.UnderConstruction or PortState.NearMiss or PortState.OpenEnd)
-                .Select(v => (new Vector3I(v.CellX, v.CellY, v.CellZ), v.State))
-                .Distinct()
-                .ToArray();
-            return new Snapshot(_grid, marks, ConveyorAnalysis.Summarize(blocks, verdicts));
+            var summary = ConveyorAnalysis.Summarize(allBlocks, allVerdicts);
+            if (grids.Count > 1) summary += " (" + grids.Count + " grids: the target and its subgrids or docked ships)";
+            return new Snapshot(marks.ToArray(), summary);
         }
 
-        /// <summary>Ghosts block models that were rebuilt and armour sectors that were re-meshed.</summary>
+        /// <summary>Ghosts models that were rebuilt and armour sectors that were re-meshed, on every grid.</summary>
         public void KeepGhosted()
         {
-            foreach (var (block, ghostedAt) in _blocks.ToList())
+            foreach (var (owner, ghostedAt) in _models.ToList())
             {
-                if (Model(block) is not { } model || model.Id.Equals(ghostedAt)) continue;
+                if (Model(owner) is not { } model || model.Id.Equals(ghostedAt)) continue;
                 model.SetOpacity(_opacity);
-                _blocks[block] = model.Id;
+                _models[owner] = model.Id;
             }
-            if (!_grid.TryGetTarget(out var grid) || grid.Entity.TryGet<ArmorRenderComponent>(default) is not { } armour) return;
             var current = new HashSet<ArmorRenderSector>(ReferenceEqualityComparer.Instance);
-            if (SectorRecordsField!.GetValue(armour) is IDictionary records)
+            foreach (var (gridRef, _) in _grids)
             {
+                if (!gridRef.TryGetTarget(out var grid) || grid.Entity.TryGet<ArmorRenderComponent>(default) is not { } armour) continue;
+                if (SectorRecordsField!.GetValue(armour) is not IDictionary records) continue;
                 foreach (DictionaryEntry entry in records)
                 {
                     if (entry.Value is null || SectorOf(entry.Value) is not { } sector) continue;
@@ -396,14 +427,87 @@ internal sealed class ConveyorViewController : IDisposable
                 }
             }
             foreach (var h in _highlights) Try(h.Dispose);
-            foreach (var block in _blocks.Keys) Try(() => Model(block)?.SetOpacity(1f));
+            foreach (var owner in _models.Keys) Try(() => Model(owner)?.SetOpacity(1f));
             foreach (var sector in _sectors) Try(() => sector.SetOpacity(1f));
             _highlights.Clear();
-            _blocks.Clear();
+            _models.Clear();
             _sectors.Clear();
             if (failures > 0)
                 Log.Default.WriteLine(Label + "Conveyor view: " + failures + " item(s) could not be reset (" +
                     first!.GetType().Name + " " + first.Message + "); they were likely already gone");
+        }
+
+        /// <summary>The target grid first, then the rest of its ship group (rotors, pistons, hinges, connectors).</summary>
+        private static List<CubeGridComponent> GroupOf(CubeGridComponent root)
+        {
+            var grids = new List<CubeGridComponent> { root };
+            foreach (var entity in root.GetAllGridsInShip())
+            {
+                if (entity?.TryGet<CubeGridComponent>(default) is not { GridClosing: false } grid) continue;
+                if (!grids.Any(g => ReferenceEquals(g, grid))) grids.Add(grid);
+            }
+            return grids;
+        }
+
+        /// <summary>
+        /// Network id per block entity across the group: each conveyor group of each grid, merged where the game
+        /// links groups across grids (ConveyorGroupConnections: through pistons, rotors, hinges and connectors).
+        /// </summary>
+        private static Dictionary<object, int> Networks(List<CubeGridComponent> grids)
+        {
+            var parent = new Dictionary<ConveyorGroup, ConveyorGroup>(ReferenceEqualityComparer.Instance);
+            ConveyorGroup Find(ConveyorGroup g)
+            {
+                while (!ReferenceEquals(parent[g], g)) g = parent[g] = parent[parent[g]];
+                return g;
+            }
+            void Union(ConveyorGroup a, ConveyorGroup b)
+            {
+                if (!parent.ContainsKey(a) || !parent.ContainsKey(b)) return;
+                var (ra, rb) = (Find(a), Find(b));
+                if (!ReferenceEquals(ra, rb)) parent[ra] = rb;
+            }
+            var systems = new List<ConveyorSystemComponent>();
+            foreach (var grid in grids)
+            {
+                if (grid.Entity.TryGet<ConveyorSystemComponent>(default) is not { } system) continue;
+                systems.Add(system);
+                foreach (var group in Groups(system) ?? new List<ConveyorGroup>()) parent[group] = group;
+            }
+            foreach (var system in systems)
+            {
+                try
+                {
+                    foreach (var cluster in system.ConveyorGroupConnections.Groups)
+                        for (var i = 1; i < cluster.Count; i++) Union(cluster[0].Group, cluster[i].Group);
+                }
+                catch (Exception error)
+                {
+                    // Without cross-grid links each grid's networks are simply shown separately.
+                    Diag.Info("Conveyor view: cross-grid conveyor links unavailable (" + error.GetType().Name + ")");
+                }
+            }
+            var ids = new Dictionary<ConveyorGroup, int>(ReferenceEqualityComparer.Instance);
+            var networkOf = new Dictionary<object, int>();
+            foreach (var group in parent.Keys)
+            {
+                var root = Find(group);
+                if (!ids.TryGetValue(root, out var id)) ids[root] = id = ids.Count;
+                foreach (var member in group.Blocks) networkOf[member] = id;
+            }
+            return networkOf;
+        }
+
+        /// <summary>Adds the render components of a block's subparts (doors, turret heads, wheels) and theirs.</summary>
+        private static void CollectSubparts(Keen.VRage.DCS.Components.Entity entity, List<object> into)
+        {
+            if (entity.TryGet<HierarchyComponent>(default)?.Children is not { } children) return;
+            foreach (var child in children)
+            {
+                if (child is null) continue;
+                if (child.TryGet<BlockSubpartRenderComponent>(default) is { } subpart) into.Add(subpart);
+                CollectSubparts(child, into);
+            }
         }
 
         /// <summary>
@@ -420,10 +524,18 @@ internal sealed class ConveyorViewController : IDisposable
                 (entity.DebugName?.StartsWith("Conveyor", StringComparison.OrdinalIgnoreCase) ?? false);
         }
 
-        private static ModelEntity? Model(BlockRenderComponent block)
+        private static ModelEntity? Model(object owner)
         {
-            if (RendererField!.GetValue(block) is not BlockModelRenderer renderer) return null;
-            var model = renderer.FullRenderModel;
+            ModelEntity model;
+            if (owner is BlockSubpartRenderComponent subpart)
+            {
+                if (SubpartRendererField!.GetValue(subpart) is null) return null; // destroyed
+                model = subpart.FullRenderEntity;
+            }
+            else if (owner is BlockRenderComponent block && RendererField!.GetValue(block) is BlockModelRenderer renderer)
+                model = renderer.FullRenderModel;
+            else
+                return null;
             return model.IsValid ? model : null;
         }
 
