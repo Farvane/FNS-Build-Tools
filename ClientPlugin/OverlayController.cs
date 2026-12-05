@@ -152,8 +152,13 @@ internal sealed class OverlayController : IDisposable
         _grids.Clear();
         foreach (var g in grids) _grids.Add((new WeakReference<CubeGridComponent>(g), g.CubeBlockStorage.Version));
         overlay.Dirty = false;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         var frame = overlay.Compute(grids);
+        var computeMs = watch.ElapsedMilliseconds;
         _engine.Apply(frame, grids);
+        var applyMs = watch.ElapsedMilliseconds - computeMs;
+        if (computeMs + applyMs > 50)
+            Log.Default.WriteLine(Label + overlay.Name + ": compute " + computeMs + " ms, apply " + applyMs + " ms (" + grids.Count + " grid(s))");
         Volatile.Write(ref _frame, frame);
         return frame;
     }

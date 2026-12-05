@@ -80,6 +80,14 @@ internal static class MirrorMath
     /// </summary>
     public static int? ChiralAxis(IReadOnlyList<CellBox> left, CellBox leftBox, IReadOnlyList<CellBox> right, CellBox rightBox)
     {
+        var fits = ChiralAxes(left, leftBox, right, rightBox);
+        if (fits.Count == 0) return null;
+        return fits.Contains(0) ? 0 : fits[0];
+    }
+
+    /// <summary>Every local axis across which <paramref name="left"/>'s cells mirror onto <paramref name="right"/>'s.</summary>
+    public static List<int> ChiralAxes(IReadOnlyList<CellBox> left, CellBox leftBox, IReadOnlyList<CellBox> right, CellBox rightBox)
+    {
         var target = Cells(right, rightBox);
         var fits = new List<int>();
         for (var axis = 0; axis < 3; axis++)
@@ -93,8 +101,7 @@ internal static class MirrorMath
             }).ToHashSet();
             if (mirrored.SetEquals(target)) fits.Add(axis);
         }
-        if (fits.Count == 0) return null;
-        return fits.Contains(0) ? 0 : fits[0];
+        return fits;
     }
 
     private static HashSet<(int X, int Y, int Z)> Cells(IReadOnlyList<CellBox> boxes, CellBox origin)

@@ -109,7 +109,11 @@ public sealed class Plugin : IPlugin, IDisposable
                 });
             // Start only once a world is running; see HotkeyController._timer for why.
             var hotkeys = Hotkeys;
-            Symmetry.PlacerInitialized = () => hotkeys.Start();
+            Symmetry.PlacerInitialized = () =>
+            {
+                hotkeys.Start();
+                BlockCatalog.Reset(); // a new world may load other mods
+            };
         }
         catch (Exception error)
         {

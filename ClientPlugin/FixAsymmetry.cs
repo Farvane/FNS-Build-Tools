@@ -27,7 +27,15 @@ internal static class BlockCatalog
 {
     private static Dictionary<string, PrefabDefinition>? _prefabs;
     private static Dictionary<string, CubeBlockDefinition>? _definitions;
-    private static readonly Dictionary<string, (string Name, int Axis)?> _counterparts = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, (string Name, int Axis, bool Guessed)?> _counterparts = new(StringComparer.Ordinal);
+
+    /// <summary>Forgets everything; called when a world loads (its mods may differ).</summary>
+    public static void Reset()
+    {
+        _prefabs = null;
+        _definitions = null;
+        _counterparts.Clear();
+    }
 
     private static DefinitionManager Definitions => Singleton<DefinitionManager>.Instance;
 
@@ -47,15 +55,33 @@ internal static class BlockCatalog
         return _definitions.TryGetValue(name, out var d) ? d : null;
     }
 
-    /// <summary>The block's left/right counterpart name and chirality axis, or null.</summary>
-    public static (string Name, int Axis)? Counterpart(string name)
+    /// <summary>
+    /// The block's left/right counterpart name and chirality axis, or null. Guessed: the shapes did not single
+    /// out one axis (symmetric occupancy or no fit), so X (left/right) was assumed.
+    /// </summary>
+    public static (string Name, int Axis, bool Guessed)? Counterpart(string name)
     {
         if (_counterparts.TryGetValue(name, out var known)) return known;
-        (string, int)? result = null;
+        (string, int, bool)? result = null;
         if (MirrorMath.CounterpartName(name) is { } other && Prefab(other) is not null && Definition(name) is { } left && Definition(other) is { } right)
-            result = (other, MirrorMath.ChiralAxis(Boxes(left), Box(left.BoundingBox), Boxes(right), Box(right.BoundingBox)) ?? 0);
+        {
+            var axes = MirrorMath.ChiralAxes(Boxes(left), Box(left.BoundingBox), Boxes(right), Box(right.BoundingBox));
+            result = (other, axes.Contains(0) || axes.Count == 0 ? 0 : axes[0], axes.Count != 1);
+        }
         _counterparts[name] = result;
         return result;
+    }
+
+    /// <summary>The cell SE2 takes as the block's pivot: its grid-relative position / 0.25 (ComputeBlockBoundsAndRotation).</summary>
+    public static Vector3I PivotOf(CubeBlockComponent block) => (Vector3I)(block.Entity.Data.Get<Keen.VRage.Core.RelativeTransform>().Position / 0.25f);
+
+    /// <summary>True when the pivot maths puts this existing block exactly where it is (guards placement).</summary>
+    public static bool PivotMathHolds(CubeBlockComponent block)
+    {
+        var box = block.Definition.BoundingBox;
+        var pivot = MirrorMath.Pivot(Box(block.AABB), (box.Min.X, box.Min.Y, box.Min.Z), (box.Max.X, box.Max.Y, box.Max.Z), MirrorPlanner.ToOrient(block.BlockOrientation));
+        var actual = PivotOf(block);
+        return pivot is { } p && p.X == actual.X && p.Y == actual.Y && p.Z == actual.Z;
     }
 
     /// <summary>The definition expected in a block's mirror: its counterpart's, or null for its own.</summary>
@@ -102,7 +128,7 @@ internal static class BlockCatalog
 
 /// <summary>One block fix asymmetry would place.</summary>
 internal sealed record MirrorPlacement(string Name, PrefabDefinition Prefab, BoundingBoxI Box, Vector3I Pivot, IntegerOrientation Orientation,
-    ColorHSV? Color, bool Counterpart, string Source);
+    ColorHSV? Color, bool Counterpart, string Source, CubeBlockComponent SourceBlock, int? ChiralAxis, bool AxisGuessed);
 
 /// <summary>Plans mirror blocks for the missing mirrors the asymmetry finder reports, the way vanilla symmetry places them.</summary>
 internal static class MirrorPlanner
@@ -144,7 +170,8 @@ internal static class MirrorPlanner
         var pivot = MirrorMath.Pivot(expected, (box.Min.X, box.Min.Y, box.Min.Z), (box.Max.X, box.Max.Y, box.Max.Z), ToOrient(mirrored));
         if (pivot is not { } p) return (null, placeName + ": its size does not fit the mirrored space");
         var cells = new BoundingBoxI(new Vector3I(expected.MinX, expected.MinY, expected.MinZ), new Vector3I(expected.MaxX, expected.MaxY, expected.MaxZ));
-        return (new MirrorPlacement(placeName, prefab, cells, new Vector3I(p.X, p.Y, p.Z), mirrored, source.Color, counterpart is not null, name), null);
+        return (new MirrorPlacement(placeName, prefab, cells, new Vector3I(p.X, p.Y, p.Z), mirrored, source.Color, counterpart is not null, name, source,
+            counterpart?.Axis, counterpart?.Guessed ?? false), null);
     }
 
     public static Orient ToOrient(IntegerOrientation o)
@@ -176,6 +203,8 @@ internal static class MirrorPlanner
 
         public List<BoundingBoxI> Placed { get; } = new();
         public int Blocked { get; private set; }
+        /// <summary>Placed blocks whose cell box differs from the plan (pivot convention wrong).</summary>
+        public int Misplaced { get; private set; }
         public string? Error { get; private set; }
         public volatile bool Done;
 
@@ -201,6 +230,9 @@ internal static class MirrorPlanner
                 }
                 // Commit now: otherwise the grid registers the new blocks only when something else changes.
                 grid.CommitBlockChanges();
+                foreach (var box in Placed)
+                    if (grid.CubeBlockStorage.TryGetCubeBlock(box.Min) is not { } placed || placed.AABB != box) Misplaced++;
+                if (Misplaced > 0) Diag.Info("Fix asymmetry: " + Misplaced + " placed block(s) are not where the plan put them");
             }
             catch (Exception error)
             {
@@ -313,7 +345,7 @@ internal sealed class FixPlanOverlay : Overlay
             drawing.Boxes.Add((p.Box, p.Counterpart ? Palette.Magenta : Palette.Cyan, 2.5f));
             if (p.Counterpart)
                 drawing.Texts.Add((new Vector3((float)((p.Box.Min.X + p.Box.Max.X) / 2.0 * c), (float)((p.Box.Max.Y + 1.5) * c), (float)((p.Box.Min.Z + p.Box.Max.Z) / 2.0 * c)),
-                    p.Source + " → " + p.Name, Palette.Magenta));
+                    p.Source + " → " + p.Name + " (mirror axis " + "XYZ"[p.ChiralAxis ?? 0] + (p.AxisGuessed ? ", guessed" : "") + ")", Palette.Magenta));
         }
         var swaps = Plan.Count(p => p.Counterpart);
         var skipped = problems.Count + conflicts.Count;
@@ -354,6 +386,11 @@ internal sealed partial class InspectTools
         var placements = plan.Plan.ToList();
         if (placements.Count == 0) throw new InvalidOperationException("Nothing to place");
         if (placements.Count > MaxFixBlocks) throw new InvalidOperationException(placements.Count + " blocks is more than one fix places (" + MaxFixBlocks + "); fix part of the grid by hand first");
+        // Guard: the pivot maths must reproduce where each source block already is, or placements would land offset.
+        var unsafeSources = placements.Where(p => !BlockCatalog.PivotMathHolds(p.SourceBlock)).Select(p => p.Source).Distinct().ToList();
+        if (unsafeSources.Count > 0)
+            throw new InvalidOperationException("Not placed: the pivot maths does not match " + string.Join(", ", unsafeSources.Take(4)) +
+                ". Run Check mirror rules and report it");
         var (replication, replay) = ServerRename.ClientReplication(grid.Entity.GetSession(), "Fix asymmetry");
         var server = ServerRename.ServerEntityOf(replay, grid.Entity);
         var job = new MirrorPlanner.PlaceJob(server, placements);
@@ -365,6 +402,7 @@ internal sealed partial class InspectTools
             _overlays.Stop();
             return "Placed " + job.Placed.Count + " mirror block" + (job.Placed.Count == 1 ? "" : "s") +
                 (job.Blocked > 0 ? "; " + job.Blocked + " skipped (space taken on the server)" : "") +
+                (job.Misplaced > 0 ? "; WARNING " + job.Misplaced + " not where planned (see the SE2 log)" : "") +
                 (job.Placed.Count <= MaxUndoBlocks ? ". Undo is available" : ". Too many to undo automatically");
         }, report);
     }
@@ -389,9 +427,10 @@ internal sealed partial class InspectTools
     /// </summary>
     public string CheckMirrors() => CheckMirrorsFor(TargetGrid());
 
-    internal string CheckMirrorsFor(CubeGridComponent grid)
+    /// <param name="planes">Planes to check against instead of the grid's own (test seam: planes at CoG without writing them).</param>
+    internal string CheckMirrorsFor(CubeGridComponent grid, int?[]? planes = null)
     {
-        var planes = grid.GetPlanes();
+        planes ??= grid.GetPlanes();
         if (planes.All(p => p is null)) throw new InvalidOperationException("No symmetry planes on this grid");
         var blocks = BlockCatalog.AllBlocks(grid);
         var index = new Dictionary<CellBox, CubeBlockComponent>();
@@ -426,8 +465,28 @@ internal sealed partial class InspectTools
             }
         }
         var top = string.Join(", ", worst.OrderByDescending(w => w.Value).Take(5).Select(w => w.Key + " ×" + w.Value));
+        // Catalog and pivot self-checks over every block type on the grid.
+        var noDefinition = new SortedSet<string>(StringComparer.Ordinal);
+        var otherDefinition = new SortedSet<string>(StringComparer.Ordinal);
+        var noPrefab = new SortedSet<string>(StringComparer.Ordinal);
+        var pairs = new SortedSet<string>(StringComparer.Ordinal);
+        var pivotWrong = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var block in blocks)
+        {
+            var name = BlockFilter.BlockName(block.Entity.DebugName);
+            var definition = BlockCatalog.Definition(name);
+            if (definition is null) noDefinition.Add(name);
+            else if (!ReferenceEquals(definition, block.Definition)) otherDefinition.Add(name);
+            if (BlockCatalog.Prefab(name) is null) noPrefab.Add(name);
+            if (BlockCatalog.Counterpart(name) is { } c) pairs.Add(name + "→" + c.Name + " axis " + "XYZ"[c.Axis] + (c.Guessed ? " (guessed)" : ""));
+            if (!BlockCatalog.PivotMathHolds(block)) pivotWrong.Add(name);
+        }
+        string List(string label, SortedSet<string> set) => set.Count == 0 ? "" : "; " + label + " " + set.Count + ": " + string.Join(", ", set.Take(4));
         return checkedPairs + " mirrored pairs checked: " + typeMismatch + " block type, " + orientationMismatch + " orientation mismatches" +
-            (unpredictable > 0 ? ", " + unpredictable + " not predictable" : "") + (top.Length > 0 ? ". Most: " + top : "");
+            (unpredictable > 0 ? ", " + unpredictable + " not predictable" : "") + (top.Length > 0 ? ". Most: " + top : "") +
+            ". Pivot maths " + (pivotWrong.Count == 0 ? "matches every block" : "WRONG for") + List("", pivotWrong) +
+            List("no definition", noDefinition) + List("different definition instance", otherDefinition) + List("no prefab", noPrefab) +
+            List("left/right pairs", pairs);
     }
 
     /// <summary>Polls <paramref name="done"/> on the UI thread, then reports <paramref name="result"/>; gives up after 10 s.</summary>
