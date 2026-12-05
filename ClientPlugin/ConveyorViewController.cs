@@ -298,19 +298,21 @@ internal sealed class ConveyorViewController : IDisposable
                 var box = block.AABB;
                 var network = networkOf.TryGetValue(entity.DEntity, out var n) ? n : -1 - blocks.Count; // ungrouped: own network
                 var index = blocks.Count;
-                blocks.Add(new ConveyorBlock(network, block.BuildProgress >= 1f,
-                    entity.TryGet<MechanicalConveyorComponent>(default) is not null,
-                    IsTransport(block),
-                    box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z));
-                conveyorIndex[block] = index;
-                renders.Add(render!);
                 var placement = entity.Data.Get<RelativeTransform>();
+                var portCount = 0;
                 foreach (var dummy in conveyor.Model.Definition.Dummies)
                 {
                     if (!pipeable.Contains(dummy.Type)) continue;
                     var p = RelativeTransform.Transform(dummy.Transform.Transform.Position, placement);
                     ports.Add(new ConveyorPort(index, p.X, p.Y, p.Z));
+                    portCount++;
                 }
+                blocks.Add(new ConveyorBlock(network, block.BuildProgress >= 1f,
+                    entity.TryGet<MechanicalConveyorComponent>(default) is not null,
+                    portCount == 2 && IsTransport(block),
+                    box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z));
+                conveyorIndex[block] = index;
+                renders.Add(render!);
             }
 
             var storage = grid.CubeBlockStorage;
@@ -407,7 +409,8 @@ internal sealed class ConveyorViewController : IDisposable
         /// <summary>
         /// Pure transport (tube, junction, sorter): no inventory, and either a stock "Conveyor*" block or not a
         /// functional block. Tanks, thrusters and generators have conveyor ports but are endpoints, so their
-        /// spare ports are not dead ends.
+        /// spare ports are not dead ends. Only two-port transport blocks (tubes) report open ends: a junction's
+        /// or adaptor's spare ports are normal (Quick Start Survival: 46 → 20 on a damaged ship, 0-4 elsewhere).
         /// </summary>
         private static bool IsTransport(CubeBlockComponent block)
         {

@@ -16,7 +16,7 @@ internal enum PortState
     UnderConstruction,
     /// <summary>Free, and the block it faces has its own free port close by: probably rotated or offset.</summary>
     NearMiss,
-    /// <summary>Free port of a pure transport block (tube, junction) facing empty space: a dead end.</summary>
+    /// <summary>Free port of a tube (a two-port transport block) facing empty space: a dead end.</summary>
     OpenEnd,
     /// <summary>Free port with nothing to say (a spare cargo port, a port against armour).</summary>
     Free,

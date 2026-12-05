@@ -1,6 +1,6 @@
 # \[FNS\] GRIDWORX - Build Tools
 
-**v0.10.0 preview.** Symmetry to CoG and Home Grid are verified in-game
+**v0.11.0 preview.** Symmetry to CoG and Home Grid are verified in-game
 (single-player). An optional Pulsar Modern client
 plugin for Space Engineers 2 with precision construction helpers.
 
@@ -35,6 +35,10 @@ and **thrust balance**. That completes the original design backlog. See [docs/DE
 v0.10 adds **Freeze grid**: make a grid static while you build so bumping it
 doesn't send it drifting off. It also drops the game-build pin and adds Linux
 (Proton) support.
+
+v0.11 adds the **conveyor view**: everything but the conveyors turns into a
+ghost, each conveyor network gets its own colour, and broken or missing port
+connections are outlined.
 
 ## Install
 
@@ -105,7 +109,8 @@ renames a block. The SE2 log records `Server renamed N of N block(s)` and a
 ## Radial menu (v0.9.0)
 
 Press `Ctrl+Alt+F3` with a block equipped to open the radial menu. Seven sectors
-sit on the outer ring: Symmetry, Measure, Grid, Nudge, Name, Check and View.
+sit on the outer ring: Symmetry, Measure, Grid, Nudge, Name, Check (asymmetry
+finder, conveyor view) and View.
 Point at a wedge to highlight it and click to pick it; its actions appear on an
 inner ring. Click the hub to go back a ring, or to close the menu from the top ring. Each action closes the menu first, then shows its
 result as a toast.
@@ -118,6 +123,37 @@ lighting on. The on/off switch moved here from the View sector.
 
 Verified in-game (single-player). Hold-to-open and Escape to close are not
 built yet.
+
+## Conveyor view (v0.11)
+
+Look at a grid and press `Ctrl+Alt+Insert` (or **Conveyor view** on the Tools
+screen, or the radial menu's Check sector). Press again to turn it off.
+
+- **Ghosts:** armour and every block without a conveyor connection turn
+  see-through. Set how see-through with the **Ghost opacity** slider on the
+  Tools screen (0 % hides them, 100 % is solid; default 25 %). It changes live
+  and is saved in `settings.json` as `GhostOpacity`.
+- **Networks:** each separate conveyor network gets its own colour, largest
+  first (blue, orange, yellow, green, ...), and the colours show through walls.
+  Blocks connected to nothing pulse red.
+- **Ports** (outlined while a block is equipped):
+  - **Red:** two ports touch, but the game did not link them.
+  - **Yellow:** they touch, but one block is still being built.
+  - **Orange:** near miss. A free port faces a block whose own free port is
+    close by, usually a rotated or offset block.
+  - **Grey:** open end of a conveyor tube.
+- The Tools screen status line sums it up, for example "6 networks: main 27
+  blocks, others 14, 9, 7, 4, 3; 7 isolated blocks, 20 open ends".
+
+Only your view changes: nothing is saved or sent, and hidden blocks still
+collide. The view covers the target grid only, so wheels and anything on
+pistons, rotors or hinges stay solid. Links through pistons and rotors are not
+flagged. The view follows the grid while you build. Multiplayer is not
+validated.
+
+Checked in game (single-player, SE2 4.0.0.3169, Quick Start Survival):
+ghosts, live opacity, network colours through walls and restoring on toggle
+off. Port outlines need an owner playtest.
 
 ## Asymmetry finder
 
@@ -242,6 +278,7 @@ the screen confirms each action.
 | `Ctrl+Alt+/` | Clear width where you stand |
 | `Ctrl+Alt+Shift+/` | Toggle the centerline offset readout |
 | `Ctrl+Alt+\` | Toggle the live asymmetry finder |
+| `Ctrl+Alt+Insert` | Toggle the conveyor view |
 | `Ctrl+Alt+=` / `Ctrl+Alt+-` | Nudge the plane you are facing ½ cell away / toward you |
 | `Ctrl+Alt+Shift+=` / `Ctrl+Alt+Shift+-` | Nudge a whole cell |
 

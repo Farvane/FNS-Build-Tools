@@ -183,6 +183,7 @@ planes. Investigate reusing it.
 | v0.9.0 | **Radial menu** (`Ctrl+Alt+F3`): seven sectors and inner rings, mouse-direction wedges (highlight under the pointer, click to pick, hub goes back or closes), each action closes the menu first. Optional **Studio lighting on/off** item, found by type name when FNS Studio Lighting is installed (`StudioLightingLink`). Layout math is unit tested (`RadialGeometry`, 70 tests pass). **Radial menu and Studio lighting toggle verified in-game (single-player, 2026-11-18).** Hold-to-open and Escape are not built. See [HANDHELD.md](HANDHELD.md). |
 | v0.9.1 | **Server-side rename** (`ServerRename`): the client may not set `FunctionalBlockComponent.DisplayName` (a sync property), and the Control Panel's own rename only works while the panel is open. F-selected client replicas are paired to server entities through the in-process `ReplayContext`; Control Panel rows are resolved through the server's secure-id table on each selection change, while the panel is still open. The write is posted to the in-process server with `PostInvoke`. Single-player and host only. **Verified in-game 2026-11-19:** 13 F-selected lights and 2 Control Panel lights renamed. |
 | v0.10.0 | **Freeze grid** (`FreezeController`, `Ctrl+Alt+F10`, Tools screen, radial Grid sector). See "Freeze grid" below. **No game-build pin:** `SymmetryController` logs the running build against `ValidatedBuild` (4.0.0.3169) instead of refusing, and every private-field lookup goes through `Reflect.FieldRef`, so a renamed field turns off only its feature. A throwing static initializer would stop the plugin loading. **Linux:** manifest `Platforms` is `Windows;Proton;Linux` (Pulsar reports `Proton` under Steam Play), and `build.ps1` builds paths portably and runs under pwsh. Package renamed from `-win-x64` because it is managed only. 72 unit tests pass. **Built; in-game test pending.** |
+| v0.11.0 | **Conveyor view** (`ConveyorViewController`, `Ctrl+Alt+Insert`, Tools screen with ghost-opacity slider, radial Check sector); rules in `ConveyorAnalysis` (15 unit tests, 87 pass). Radial **Lighting** sector with Studio Lighting presets. See "Section view and conveyor view" below. **Verified in-game (single-player, Quick Start Survival, 2026-12-04):** ghosts (block models + armour sectors), live opacity 10/25/60 %, network highlights visible through walls, restore on toggle off. Open ends limited to two-port tubes after the test (46 → 20 on the damaged Aquila, 0-4 on intact grids). Port outlines: owner playtest pending. Known: subgrids (wheels, piston/rotor tops) stay solid. |
 | later | Features to be discussed; MP/admin validation |
 
 v0.1 comes first because it is the lowest-risk proof that the grid symmetry
@@ -254,6 +255,13 @@ All of it is client-only rendering: nothing replicates, nothing is saved, collis
 - Port checks from the model's `Conveyor*` dummies: connected (green), facing a block with
   no matching port (red, near miss), open end (grey).
 - **Ghost opacity slider** (0-100 %, live) on the Tools screen, saved in settings.json.
+- Built in v0.11.0. Live check against the game's own graph (Quick Start Survival): 312 of 324 touching
+  port pairs share a network; the other 12 are piston/drill links (skipped as mechanical), one
+  adaptor/generator pair and partly built blocks. Real pairs sit ≤ 0.05 m apart (tolerance 0.1 m). A
+  near miss needs the faced block's own free port within 0.5 m (2 hits world-wide); "faces a conveyor
+  block" alone was noisy (tubes running past ports). Ports sit up to ~0.15 m inside the face, so the
+  outward cell is taken past the nearest face of the block's cell box.
+- Next: ghost mechanically attached subgrids too (wheels, piston/rotor tops), using Home Grid's group.
 
 ### Section view
 
