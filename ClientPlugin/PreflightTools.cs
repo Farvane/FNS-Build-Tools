@@ -13,6 +13,8 @@ internal sealed record PreflightRow(string Check, int? Issues, string Detail, Fu
 
 internal sealed partial class InspectTools
 {
+    private const long MaxPreflightVolume = 4_000_000;
+
     /// <summary>Rows of the last preflight check, for the Inspect window.</summary>
     public IReadOnlyList<PreflightRow> LastPreflight { get; private set; } = Array.Empty<PreflightRow>();
 
@@ -28,6 +30,17 @@ internal sealed partial class InspectTools
     {
         var watch = Stopwatch.StartNew();
         var rows = new List<PreflightRow>();
+        // Rooms, access and turret rays scale with the grid's bounding volume (Aquila, 0.4M cells: access 0.7 s).
+        // Above the limit preflight leaves them out so it never stalls the game; run them alone instead.
+        var spans = SymmetryController.Bounds(grid);
+        var volume = (long)spans.X.Count * spans.Y.Count * spans.Z.Count;
+        var heavy = volume <= MaxPreflightVolume;
+        void Heavy(string check, Func<Overlay> create, Func<string> show)
+        {
+            if (heavy) Overlay(check, create, show);
+            else rows.Add(new PreflightRow(check, null, "Not checked: the grid is too large for preflight (" + volume.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) +
+                " cells in its bounds); run it on its own from the Checks section", show));
+        }
         void Overlay(string check, Func<Overlay> create, Func<string> show)
         {
             try
@@ -58,7 +71,7 @@ internal sealed partial class InspectTools
         Overlay("Weak points", () => new WeakPointsOverlay(grid), () => WeakPointsFor(grid));
         Overlay("Construction", () => new ConstructionOverlay(grid), () => ConstructionFor(grid));
         Overlay("Exhaust", () => new ExhaustOverlay(grid), () => ExhaustFor(grid));
-        Overlay("Turrets", () => new TurretOverlay(grid), () => TurretsFor(grid));
+        Heavy("Turrets", () => new TurretOverlay(grid), () => TurretsFor(grid));
         try
         {
             var pools = PowerBudget.Pools(PowerLines(OverlayController.GroupOf(grid), out var serverRead));
@@ -74,13 +87,13 @@ internal sealed partial class InspectTools
         if (player is { } start)
         {
             Overlay("Air leaks (from you)", () => new LeakOverlay(grid, start), () => LeakFor(grid, start));
-            Overlay("Engineer access (from you)", () => new AccessOverlay(grid, start), () => AccessFor(grid, start));
+            Heavy("Engineer access (from you)", () => new AccessOverlay(grid, start), () => AccessFor(grid, start));
         }
         if (LastPalette is { } palette)
             Overlay("Paint palette", () => new FindOverlay(grid, FindMode.OffPalette, palette, ResolvePalette(palette)),
                 () => FindFor(grid, FindMode.OffPalette, palette));
         else rows.Add(new PreflightRow("Paint palette", null, "Not checked: run an Off-palette find once to choose the palette", null));
-        Overlay("Rooms", () => new RoomsOverlay(grid), () => RoomsFor(grid));
+        Heavy("Rooms", () => new RoomsOverlay(grid), () => RoomsFor(grid));
         LastPreflight = rows;
         var flagged = rows.Where(r => r.Issues > 0).ToList();
         Diag.Info("Preflight: " + rows.Count + " checks in " + watch.ElapsedMilliseconds + " ms");

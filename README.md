@@ -241,7 +241,9 @@ missing, and the stats say so.
 ### Preflight
 
 **Run preflight check** (or **Preflight check** on the radial's Check ring)
-runs every check on the looked-at ship and lists one row each: conveyors,
+runs every check on the looked-at ship and lists one row each. On grids whose
+bounds exceed 4 million cells it leaves out rooms, engineer access and turret
+arcs (on the 2,451-block Aquila access takes 0.7 s); run those on their own. Rows: conveyors,
 symmetry, weak points, construction, exhaust, turrets, resources, air leaks and
 engineer access from where you stand, paint palette (the palette of your last
 Off-palette find) and rooms. A row shows its issue count (✓ for none, – when not
