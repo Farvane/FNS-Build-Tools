@@ -128,6 +128,14 @@ and with Studio Lighting 1.1 or later it lists the presets (built in first,
 then your saved ones, up to nine); picking one loads it and turns studio
 lighting on. The on/off switch moved here from the View sector.
 
+Since v0.13 the outer ring shows an icon above each sector's name, and toggles
+on the inner rings carry a dot that is lit while the tool is on (asymmetry
+finder, centerline readout, naming selection, each overlay, studio lighting and
+the preset in use). The Check ring holds Preflight check, the asymmetry finder,
+fix asymmetry plan and apply, split preview, weak points, leak finder and the
+construction view; **Undo last fix** moved to the Inspect window. With Studio
+Lighting 1.2 the Lighting ring also has **A/B compare**.
+
 Verified in-game (single-player). Hold-to-open and Escape to close are not
 built yet.
 
@@ -219,6 +227,74 @@ need a playtest.
 **Grid stats** (the grid you look at) or **Ship stats** (with its subgrids and
 docked ships): blocks by type, PCU, mass, size and component totals, as plain
 text. **Copy** puts it on the clipboard for a Workshop description.
+
+Since v0.13 the stats end with a **resource budget** per resource (electricity
+in kW, gases in L/s): what the ship can supply (generators, storage discharge,
+solar at its peak) against full draw (every thruster at full thrust plus every
+block's rated use). It says how much is to spare, or how short it is, and the
+biggest users. Electricity flows through the whole grid, so it is one pool.
+Generator and solar definitions are server-side: in a joined game they are
+missing, and the stats say so.
+
+## Inspect window additions (v0.13)
+
+### Preflight
+
+**Run preflight check** (or **Preflight check** on the radial's Check ring)
+runs every check on the looked-at ship and lists one row each: conveyors,
+symmetry, weak points, construction, exhaust, turrets, resources, air leaks and
+engineer access from where you stand, paint palette (the palette of your last
+Off-palette find) and rooms. A row shows its issue count (✓ for none, – when not
+checked, with the reason) and **Show** opens that check's view.
+
+### Construction view
+
+Finished, undamaged blocks ghost; unfinished blocks are highlighted yellow and
+damaged ones red. The summary lists the components still needed to finish and
+repair everything, from the same per-progress item list the welder uses.
+
+### Exhaust check
+
+Outlines each thruster's flame volume (its nozzle face pushed out by the flame
+length of its effects definition) and highlights your own blocks inside it.
+SE2 4.0 thruster flames do no damage; this finds flames that clip through the
+hull.
+
+### Turret arcs
+
+For each auto-targeting turret, the field of fire (a full turn, between the
+definition's minimum and maximum elevation) is sampled every 10° and each ray
+marched through your grid: rays the hull blocks are drawn red and each turret
+is labelled with its clear share. Then blind spots: directions 50 m beyond the
+hull that no turret reaches in range with a clear line, drawn as magenta
+spokes. Turret definitions are server-side: single-player or host only.
+
+### Rooms and engineer access
+
+**Rooms** outlines every enclosed space of the grid with its volume and size;
+closed doors count as walls, spaces under 1 m³ are ignored. **Engineer access
+(from here)** works out where an engineer fits (0.75 × 0.75 × 1.75 m, along any
+grid axis, through open cells and doors) and pulses red the functional blocks
+that are then out of tool reach (the hand tools' interaction distance). Both
+sample every cell of the grid, so they update only when you press **Refresh**;
+the status line says when blocks changed since.
+
+### Snapshot
+
+**Take snapshot** saves the looked-at grid's blocks under its name (in the
+plugin's settings folder, `snapshots`). **Show changes since snapshot** then
+highlights added (green), replaced or turned (yellow) and repainted (cyan)
+blocks and outlines removed ones red. Grids are told apart by name only; the
+snapshot warns when another grid nearby has the same name.
+
+### Repaint
+
+**Repaint matches** paints every block the last find matched with the colour
+you type (#RRGGBB). **Snap off-palette to nearest** paints every off-palette
+block of the ship with its nearest palette colour (the Off-palette find's preset
+or list, else the last one used) and then checks that none is left off the
+palette. Both run on the in-process server (single-player or host), up to 5,000
+blocks; **Undo repaint** puts the previous paint back.
 
 ## Conveyor view (v0.11)
 
