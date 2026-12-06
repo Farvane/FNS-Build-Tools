@@ -186,6 +186,7 @@ planes. Investigate reusing it.
 | v0.11.0 | **Conveyor view** (`ConveyorViewController`, `Ctrl+Alt+Insert`, Tools screen with ghost-opacity slider, radial Check sector); rules in `ConveyorAnalysis` (15 unit tests, 87 pass). Radial **Lighting** sector with Studio Lighting presets. See "Section view and conveyor view" below. **Verified in-game (single-player, Quick Start Survival, 2026-12-04):** ghosts (block models + armour sectors), live opacity 10/25/60 %, network highlights visible through walls, restore on toggle off. Open ends limited to two-port tubes after the test (46 → 20 on the damaged Aquila, 0-4 on intact grids). Port outlines: owner playtest pending. Known: subgrids (wheels, piston/rotor tops) stay solid. |
 | v0.12.0 | **Inspect window** (`Ctrl+Alt+Shift+F3`, radial Inspect sector). Shared `OverlayEngine`/`OverlayController` (one overlay at a time; per-block and per-sector looks normal/ghost/hidden, highlights, outlines; recompute on block-storage or group changes; item-by-item restore). Conveyor view moved onto it and extended to subgrids, docked grids and subparts (`ConveyorGroupConnections` merge networks across grids). **Section view** (`SectionCut`; whole blocks, armour per 8 m sector, nudge keys move the cut). **Split preview** (lockstep searches, `SplitAnalysis.Detached`) and **weak points** (articulation points, ≤ 25k blocks); contacts from collider cell occupancy with `IsMountPointAvailable` (falls back to face contact). **Leak finder** (`RoomFill.FindLeak`; gap = tightest-ringed path cell). **Conveyor trace** (`ConveyorAnalysis.Links/Route`). **Find blocks** (type, name, colour, off-palette vs a Paint Color Picker preset). **Fix asymmetry** (plan/apply/undo/check; vanilla rotation via `BlockSymmetriesDefinition.GetRotationToMirror` + `ReflectRotationFromSign`; Left/Right and LH/RH counterparts oriented P·O·S, chirality axis from mirrored `OccupiedGridCellsGroups`; pivot from `ComputeBlockBoundsAndRotation` maths; placement in one in-process server job). **Grid stats** (PCU, mass, components from `CubeBlockDefinition`). 136 unit tests. **Verified in game (single-player, Quick Start Survival + FNS Armour Shapes Probe, 2026-12-04)** through script seams: conveyor view (same numbers as v0.11; subgrids: 4 grids on the FTUE mine), section cut (103 models hidden, 6/6 sectors hidden/ghosted) and slab, weak points (8 on the Aquila, mount check active), split preview (predicted 18 blocks in 2 pieces; removing the block in game split off exactly 18 blocks as 2 grids), leak path and gap, trace (route and "not connected"), find (type, colour, off-palette vs a Paint Color Picker preset), stats, fix asymmetry on a fixture (plan 3 incl. 2 left/right swaps; apply placed FNSHalfSlopedPanel2x1RightHeavy250 and WindowCurvedwithSideRight250 exactly on plan; plan then "nothing to fix"; undo removed exactly those), check mirror rules (pivot maths matches every block; AREV-E6 386 pairs: 0 real mismatches, 70 turned-but-same-footprint). Fixed during the test: block names from definitions (prefab/blueprint blocks are "Root Entity"), definitions incl. subclasses, trimmed names, inventory check without an engine assertion, aimed block via any cell. No overlay over 50 ms. Owner playtest pending for the visuals (outlines, highlights, Inspect window, hotkeys). |
 | v0.13.0 | **Radial icons** (stroked SVG paths on the top ring) and **toggle dots** (`RadialItem.IsOn`, failures show no dot). **Preflight** (`OverlayController.Evaluate` computes an overlay without applying it; `OverlayFrame.Issues`). **Construction view** (`BuildProgress`, `EffectiveIntegrity`; missing items from `CubeBlockDefinition.GetItemsForProgress(buffer, EffectiveBuildProgress, 1)` as the grinder does). **Exhaust check** (client `ThrusterEffectsComponentDefinition.FlameLength` in metres; flame leaves opposite `ThrustDirection`, to verify in game; SE2 4.0 has no flame damage). **Turret arcs** (server-side `AutoTargetingDefinition`: no azimuth limits, Min/MaxElevation, MaxEngagementRange; rays marched through own cells; Fibonacci-sphere blind spots 50 m out). **Rooms** and **engineer access** (`OpenGrid` bitmap sampled once, ≤ 32M cells; doors open for access; reach = hand tools' `MaxInteractionDistance`); heavy overlays set `RecomputeOnChange = false` and show out-of-date instead. **Resource budget** in stats (`BlockParts` scans `Entity.Components` on the client and the in-process server twin; generators `MaxItemsPerSecondConsumed × ConversionRate`, solar `MaxOutput` as peak, storage `MaxDischargeRate`, thrusters `ResourcesRequiredToThrust` in the powerable's `ConsumedResource.Type`, blocks `ConsumedResource.Amount`). **Snapshot diff** (JSON per grid name in the settings folder; diff by cell box). **Repaint** (server job sets `CubeBlockComponent.Color` as the paint tool does; HSV via Avalonia `Color.ToHSV`; undo keeps old HSV; self-check after replication). 159 unit tests. **Verified in game (single-player, Quick Start Survival, 2026-12-05)** through script seams: resource budget (Aquila: hydrogen only, storage 2,000 L/s vs 10 thrusters 40 L/s; hydrogen thrusters' ConsumedResource is Hydrogen; vanilla seats, LCDs and doors use 0 kW; test rig: reactor 20,000 kW + battery 1,600 vs ion 240 + turret 50), construction (half-built battery: 6 steel plate, 4 electronics), exhaust (rig ion flame hits the block behind it; all 10 Aquila flames clear of the hull, which confirms the flame leaves opposite ThrustDirection), turret arcs (83% clear, 65.7% coverage), rooms (Aquila: 3 rooms, 65.8 m³ cabin), engineer access (82/82 through doors; tool reach 1.5 m from the welder), leak (cabin sealed), preflight (rows and Show), snapshot diff (1 repainted), repaint, snap to palette with self-check, undo repaint; radial icons, toggle dots and the Lighting ring's A/B item seen in screenshots; Inspect window layout. Fixed: preflight counts isolated conveyor blocks and treats no turrets as a pass. Owner playtest pending. |
+| v0.14.0 | **Placement blocker marks** (`PlacementBlockerController`, toggle `Ctrl+Alt+Shift+\`, radial Check ring, Tools screen; saved as `MarkPlacementBlockers`). See "Placement blocker marks" below. 166 unit tests. **Verified in game (single-player, Quick Start Survival, 2026-12-06)** by forcing the placer's preview, running the game's `ValidatePlacement` twice and sending the placer's own `Build(true, Start)`: cells (12 blocks around the Aquila's hydrogen tank, each with its shared cells), another grid (AREV-E6: 15 blocks by collider hit plus 47 armour and detailing blocks by position), a piston across grids (4 blocks by cells on the piston-top grid and `Piston150` on the parent grid by collision), nothing in the way (marks cleared, reasons listed), toggle off (marks cleared), the saved toggle loaded on the next start, outlines and names in a screenshot. Not exercised: a moving part of the same grid, a click from the mouse. |
 | later | Features to be discussed; MP/admin validation |
 
 v0.1 comes first because it is the lowest-risk proof that the grid symmetry
@@ -229,6 +230,52 @@ drifting off.
   the source on the player's machine, so no compile-time reference to these internals is made. If any are
   missing, Freeze uses a **brake** instead: `IGameServer.StopEntityMovement` every 100 ms from a
   `DispatcherTimer`.
+
+## Placement blocker marks (v0.14.0)
+
+Purpose: when the game refuses a placement, show which blocks are in the way. A block's cells come from its
+colliders, so the block that takes a cell is often not the one that looks like it does.
+
+**Engine facts (SE2 4.0.0.3169):**
+- A place click is `BlockPlacerEntityComponent.Build(bool value, ControlActivation activation)`, the handler of
+  the `PlaceBlock` input. It refuses when `Validation.CanPlace != Success` (a `BuildResultEnum` flag set), or for
+  a free-floating preview without new-grid mode, and then raises `OnPrefabCannotPlace` (press only). It returns
+  earlier, without placing, in delete mode and during symmetry setup.
+- `OnPrefabCannotPlace` is a few instructions long and is called from the async state machine of `Build`, so
+  the JIT may inline it past a Harmony patch. The prefix goes on `Build` instead (reached through the input
+  delegate) and repeats its conditions.
+- `BlockPlacementValidation` fills `CanPlace` every frame. `FailedOccupiedGridCells`: each box of
+  `ActivePrefab.OccupiedGridCellsGroups`, moved by `Transforms.Rotation` with
+  `Translation = Transforms.GetMountedPosition()` (`BoundingBoxI.TransformMaxInclusive`), must be empty in the
+  target grid's block storage, its projections and its blocks being added. `FailedOccupiedCollision`:
+  `BlockPlacementTester.CanBlockBePlaced` queries `MainCollider` at `Transforms.SnappedTransform` within
+  `BlockPlacerConfiguration.BuildCollisionCheckSeparatingDistance` (0.01 m) and `CollisionCheckLayers`. Hits on
+  the target grid count only for a block subpart (`IBlockPhysicsColliderProvider.IsSubpart`); hits on any other
+  grid count. The same flag is set when the camera is inside the preview. A second query uses
+  `SubgridCollider` (a rotor head, a piston top) with no target grid.
+- The collision check ignores the target grid only when `Validation.NewGrid` is false, and it reads the value
+  of the frame before. One forced validation therefore reports a collision with the target grid's own blocks;
+  the second one is right.
+- A collider hit maps to its block through `GridPhysicsComponent.TryGetEntityFromSubCollider(hit.SubCollider)`.
+  Armour has no entry there (its collider is the grid's armour mesh), and `NearestQueryHit.Position` lies on
+  shared faces, so it cannot name the armour block either.
+- The mirrored copies of symmetry mode are not validated on the client; the server skips the ones that do not
+  fit and the game reports "some blocks not built".
+
+**Implementation:**
+- Prefix on `Build` (press with `Start` only). It reads the placer's state at once (the preview moves on the
+  next frame): `Validation`, a copy of `Transforms`, `ActivePrefab`, `AlignedGrid.Target`. Exceptions are caught
+  and logged; after three the check stays off until the toggle is used again.
+- Cells: `PlacementBlockers.Find` walks the transformed cell groups with `TryGetCubeBlock` (up to 2M cells) and
+  keeps, per block, the bounds of the cells it shares with the placement.
+- Collision: `PlacementCollision` repeats both collider queries and maps hits to blocks. For another grid whose
+  armour was hit, armour blocks (no `BlockRenderComponent`) with a cell centre inside the collider's bounding
+  box are added. It lives in its own class behind `NoInlining`, so a game update that moves one of its types
+  fails that call only and cell blockers keep working.
+- The result is posted to the UI thread (block names come from `BlockCatalog`) and published as an immutable
+  snapshot. A postfix on `DrawBlockPlacement` draws it: block box red, shared cells yellow, names, and the
+  other reasons as text at the spot for 8 s. A mark is skipped once its block is destroyed.
+- Each refused click replaces the snapshot; no blockers means an empty one. Toggling off sets it to null.
 
 ## Section view and conveyor view (planned)
 

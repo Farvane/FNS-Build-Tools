@@ -1,6 +1,6 @@
 # \[FNS\] GRIDWORX - Build Tools
 
-**v0.12.0 preview.** Symmetry to CoG and Home Grid are verified in-game
+**v0.14.0 preview.** Symmetry to CoG and Home Grid are verified in-game
 (single-player). An optional Pulsar Modern client
 plugin for Space Engineers 2 with precision construction helpers.
 
@@ -45,6 +45,9 @@ v0.12 adds the **Inspect window** (`Ctrl+Alt+Shift+F3`): **section view**,
 trace**, **find blocks**, **fix asymmetry** (with left/right counterparts) and
 **grid stats**. The conveyor view now also covers subgrids, docked grids and
 block subparts.
+
+v0.14 adds **placement blocker marks**: when the game refuses a placement, the
+blocks that are in the way are outlined.
 
 ## Install
 
@@ -132,8 +135,8 @@ Since v0.13 the outer ring shows an icon above each sector's name, and toggles
 on the inner rings carry a dot that is lit while the tool is on (asymmetry
 finder, centerline readout, naming selection, each overlay, studio lighting and
 the preset in use). The Check ring holds Preflight check, the asymmetry finder,
-fix asymmetry plan and apply, split preview, weak points, leak finder and the
-construction view; **Undo last fix** moved to the Inspect window. With Studio
+fix asymmetry plan and apply, split preview, weak points, leak finder, the
+construction view and (v0.14) placement blockers; **Undo last fix** moved to the Inspect window. With Studio
 Lighting 1.2 the Lighting ring also has **A/B compare**.
 
 Verified in-game (single-player). Hold-to-open and Escape to close are not
@@ -346,6 +349,45 @@ paint fixes). Press `Ctrl+Alt+\` again to turn it off. The tools screen shows
 the counts. Up to 300 outlines are drawn. Mirrored *orientation* is not
 checked yet, because vanilla's mirror rotations differ per block.
 
+## Placement blocker marks (v0.14)
+
+Turn it on with `Ctrl+Alt+Shift+\`, **Placement blockers** on the radial
+menu's Check ring, or **Placement blocker marks (toggle)** on the Build Tools
+screen. The choice is saved in `settings.json` as `MarkPlacementBlockers`.
+
+While it is on, every place click the game refuses marks what is in the way:
+
+- **Red outline and name:** a block in the way. This covers blocks of the grid
+  you build on that already take the cells the new block needs, blocks of
+  another grid the new block would collide with (a docked ship, a piston or
+  rotor part), and moving parts of the grid you build on.
+- **Yellow outline:** the cells that block shares with the new block. A block's
+  cells come from its colliders, so they can reach further than its model.
+- **Orange text at the spot:** the reasons that are not a block (no mount
+  point, too far away, PCU limit, terrain, a projection, you standing in it).
+  It fades after 8 seconds.
+
+The marks stay until the next refused placement, which replaces them, or
+clears them when no block is in the way. A blocker you remove loses its mark at
+once. Turning the toggle off removes them all. Like the other outlines, they
+show while a block is equipped. Only your view changes: nothing is saved or
+sent.
+
+Limits: the first block of a line or plane is checked, not the whole run.
+A refused blueprint paste is checked like a block, in one go on the click; a
+very large blueprint may cause a short hitch (not measured yet).
+Mirrored copies in symmetry mode are not checked either: the game does not
+test them before placing, it reports "some blocks not built" afterwards.
+Armour of another grid is found by position inside the new block's collider
+box, so a neighbouring armour block can be marked too.
+
+Checked in game (single-player, SE2 4.0.0.3169, Quick Start Survival) by
+sending the placer's own place click from a script: blocks in the cells, blocks
+and armour of another grid, a piston across grids, a refused click with nothing
+in the way, the saved toggle, and the outlines and names in a screenshot. Not
+exercised: a moving part of the same grid (no test case in that world) and a
+click from the mouse.
+
 ## Measure
 
 With a block equipped:
@@ -453,6 +495,7 @@ the screen confirms each action.
 | `Ctrl+Alt+/` | Clear width where you stand |
 | `Ctrl+Alt+Shift+/` | Toggle the centerline offset readout |
 | `Ctrl+Alt+\` | Toggle the live asymmetry finder |
+| `Ctrl+Alt+Shift+\` | Toggle the placement blocker marks |
 | `Ctrl+Alt+Insert` | Toggle the conveyor view |
 | `Ctrl+Alt+Shift+Insert` | Toggle the section view (the nudge keys then move the cut) |
 | `Ctrl+Alt+Shift+F3` | Open the Inspect window |

@@ -126,6 +126,7 @@ internal sealed class RadialScreen : ScreenView
             new("Weak points", p => p.RunSync(x => x.Inspect.ToggleWeakPoints()), Is<WeakPointsOverlay>),
             new("Leak finder (from here)", p => p.RunSync(x => x.Inspect.ToggleLeak()), Is<LeakOverlay>),
             new("Construction view", p => p.RunSync(x => x.Inspect.ToggleConstruction()), Is<ConstructionOverlay>),
+            new("Placement blockers", p => p.RunSync(x => x.TogglePlacementBlockers()), p => p.Blockers.IsOn),
         }),
         new("Inspect", Icons.Inspect, _ => new RadialItem[]
         {

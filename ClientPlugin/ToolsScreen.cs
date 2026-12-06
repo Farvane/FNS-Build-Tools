@@ -51,6 +51,7 @@ internal sealed class ToolsScreen : ScreenView
         measure.Children.Add(PluginAction("Centerline readout", p => p.Measure.ToggleReadout()));
         measure.Children.Add(PluginAction("Clear marks", p => p.Measure.ClearMarks()));
         measure.Children.Add(PluginAction("Asymmetry finder (toggle)", p => p.Asymmetry.Toggle()));
+        measure.Children.Add(PluginAction("Placement blocker marks (toggle)", p => p.TogglePlacementBlockers()));
         var inspect = new WrapPanel();
         inspect.Children.Add(ClosingAction("Open Inspect window", p => p.OpenInspectScreen()));
         var clear = new WrapPanel();
@@ -335,6 +336,8 @@ internal sealed class ToolsScreen : ScreenView
             _info.Text = model.Plugin.Symmetry.Info() + FreezeLine(model.Plugin);
             _status.Text = model.Plugin.Symmetry.Status +
                 (model.Plugin.Asymmetry.Summary is { } asym ? Environment.NewLine + "Asymmetry finder (live): " + asym : "") +
+                (model.Plugin.Blockers.IsOn ? Environment.NewLine + "Placement blocker marks on" +
+                    (model.Plugin.Blockers.Summary is { } blocked ? ". Last failed placement: " + blocked : "") : "") +
                 (model.Plugin.Overlays.Summary is { } overlay ? Environment.NewLine + overlay : "");
         }
         catch (Exception error)

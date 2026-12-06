@@ -16,7 +16,7 @@ namespace Farvane.BuildTools;
 public sealed class Plugin : IPlugin, IDisposable
 {
     public const string Name = "FNSBuildTools";
-    internal const string Version = "0.13.0";
+    internal const string Version = "0.14.0";
     private const string Label = "[FNS Build Tools] ";
     private static readonly int[] All = { 0, 1, 2 };
 
@@ -30,6 +30,7 @@ public sealed class Plugin : IPlugin, IDisposable
     internal FreezeController Freeze { get; }
     internal MeasureController Measure { get; }
     internal AsymmetryController Asymmetry { get; }
+    internal PlacementBlockerController Blockers { get; private set; } = null!;
     internal OverlayController Overlays { get; private set; } = null!;
     internal InspectTools Inspect { get; private set; } = null!;
     internal ThrustController Thrust { get; }
@@ -74,6 +75,7 @@ public sealed class Plugin : IPlugin, IDisposable
         }
         _settings = settings;
         Home.ClearanceCheck = settings.HomeClearanceCheck;
+        Blockers = new PlacementBlockerController(Symmetry, settings.MarkPlacementBlockers);
         Overlays = new OverlayController(Symmetry, settings.GhostOpacity);
         Inspect = new InspectTools(Overlays, Symmetry);
         Inspect.DataFolder = SettingsFile is null ? null : Path.GetDirectoryName(Path.GetDirectoryName(SettingsFile));
@@ -94,6 +96,7 @@ public sealed class Plugin : IPlugin, IDisposable
                     [HotkeyActions.ClearWidth] = () => Toast(Measure.ClearWidthHere),
                     [HotkeyActions.CenterlineReadout] = () => Toast(Measure.ToggleReadout),
                     [HotkeyActions.FindAsymmetry] = () => Toast(Asymmetry.Toggle),
+                    [HotkeyActions.PlacementBlockers] = () => Toast(TogglePlacementBlockers),
                     [HotkeyActions.ConveyorView] = () => Toast(Inspect.ToggleConveyor),
                     [HotkeyActions.SectionView] = () => Toast(Inspect.ToggleSection),
                     [HotkeyActions.OpenInspect] = OpenInspectScreen,
@@ -156,6 +159,22 @@ public sealed class Plugin : IPlugin, IDisposable
         if (SettingsFile is not null) StoreSettings(s => s.GhostOpacity = Overlays.Opacity);
     }
 
+    /// <summary>Turns the placement blocker marks on or off and remembers the choice in settings.json.</summary>
+    internal string TogglePlacementBlockers()
+    {
+        var message = Blockers.Toggle();
+        try
+        {
+            if (SettingsFile is not null) StoreSettings(s => s.MarkPlacementBlockers = Blockers.IsOn);
+        }
+        catch (Exception error)
+        {
+            // The toggle still works for this session; only the saved choice is stale.
+            Log.Default.WriteLine(Label + "Placement blocker setting not saved: " + error.GetType().Name + " " + error.Message);
+        }
+        return message;
+    }
+
     private void StoreSettings(Action<Settings> change)
     {
         if (SettingsFile is null) throw new InvalidOperationException(SettingsError ?? "Settings are unavailable");
@@ -165,6 +184,7 @@ public sealed class Plugin : IPlugin, IDisposable
         next.HotkeysEnabled = _settings.HotkeysEnabled;
         next.HomeClearanceCheck = _settings.HomeClearanceCheck;
         next.GhostOpacity = _settings.GhostOpacity;
+        next.MarkPlacementBlockers = _settings.MarkPlacementBlockers;
         next.PlanePresets = new Dictionary<string, int?[]>(_settings.PlanePresets, StringComparer.Ordinal);
         change(next);
         next.Save(SettingsFile);
@@ -294,6 +314,7 @@ public sealed class Plugin : IPlugin, IDisposable
         Measure.Dispose();
         Freeze.Dispose();
         Asymmetry.Dispose();
+        Blockers?.Dispose();
         Overlays?.Dispose();
         Symmetry.Dispose();
     }

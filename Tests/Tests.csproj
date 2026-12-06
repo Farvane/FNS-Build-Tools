@@ -28,6 +28,7 @@
     <Compile Include="../ClientPlugin/ExhaustMath.cs" Link="ExhaustMath.cs" />
     <Compile Include="../ClientPlugin/Spaces.cs" Link="Spaces.cs" />
     <Compile Include="../ClientPlugin/SnapshotDiff.cs" Link="SnapshotDiff.cs" />
+    <Compile Include="../ClientPlugin/PlacementBlockers.cs" Link="PlacementBlockers.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />

@@ -83,6 +83,7 @@ public static class HotkeyActions
     public const string ClearWidth = "ClearWidth";
     public const string CenterlineReadout = "CenterlineReadout";
     public const string FindAsymmetry = "FindAsymmetry";
+    public const string PlacementBlockers = "PlacementBlockers";
     public const string ConveyorView = "ConveyorView";
     public const string SectionView = "SectionView";
     public const string OpenInspect = "OpenInspect";
@@ -116,6 +117,8 @@ public static class HotkeyActions
         [ClearWidth] = "Ctrl+Alt+OemForwardSlash",
         [CenterlineReadout] = "Ctrl+Alt+Shift+OemForwardSlash",
         [FindAsymmetry] = "Ctrl+Alt+OemBackSlash",
+        // Placement blocker marks: the same unbound key with Shift.
+        [PlacementBlockers] = "Ctrl+Alt+Shift+OemBackSlash",
         // Nudge the plane you are facing: = away, - toward; Shift for a whole cell.
         [NudgeAway] = "Ctrl+Alt+OemEquals",
         [NudgeToward] = "Ctrl+Alt+OemMinus",
