@@ -79,7 +79,10 @@ internal sealed class ConveyorOverlay : Overlay
         var verdicts = scans.SelectMany(s => s.Verdicts).ToList();
         frame.Summary = ConveyorAnalysis.Summarize(allBlocks, verdicts);
         // Touching pairs are seen from both ports; near misses once. Open ends are normal (unused ports).
-        frame.Issues = verdicts.Count(v => v.State is PortState.NotLinked or PortState.UnderConstruction) / 2 + verdicts.Count(v => v.State == PortState.NearMiss);
+        // Isolated blocks (a conveyor-capable block linked to nothing, when there are other networks) count too.
+        var sizes = allBlocks.GroupBy(b => b.Network).Select(g => g.Count()).ToList();
+        var isolated = sizes.Count > 1 ? sizes.Count(s => s == 1) : 0;
+        frame.Issues = verdicts.Count(v => v.State is PortState.NotLinked or PortState.UnderConstruction) / 2 + verdicts.Count(v => v.State == PortState.NearMiss) + isolated;
         if (grids.Count > 1) frame.Summary += " (" + grids.Count + " grids: the target and its subgrids or docked ships)";
         return frame;
     }

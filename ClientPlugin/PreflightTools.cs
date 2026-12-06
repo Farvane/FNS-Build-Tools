@@ -62,7 +62,7 @@ internal sealed partial class InspectTools
         try
         {
             var pools = PowerBudget.Pools(PowerLines(OverlayController.GroupOf(grid), out var serverRead));
-            var text = PowerBudget.Format(pools).Replace(Environment.NewLine, " ");
+            var text = System.Text.RegularExpressions.Regex.Replace(PowerBudget.Format(pools), @"\s+", " ");
             rows.Add(new PreflightRow("Resources", serverRead ? PowerBudget.Shortfalls(pools) : null,
                 serverRead ? text : text + " (joined game: generators not counted)", null));
         }

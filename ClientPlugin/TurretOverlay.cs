@@ -59,6 +59,7 @@ internal sealed class TurretOverlay : Overlay
         if (turrets.Count == 0)
         {
             frame.Summary = "No auto-targeting turrets on this grid";
+            frame.Issues = 0;
             return frame;
         }
         var spans = SymmetryController.Bounds(grid);
