@@ -118,6 +118,13 @@ internal sealed class AsymmetryController : IDisposable
         Volatile.Write(ref _snapshot, null);
     }
 
+    /// <summary>One scan without the live overlay (preflight): summary and the number of flagged blocks.</summary>
+    internal static (string Summary, int Issues) Check(CubeGridComponent grid)
+    {
+        var snapshot = Scan(grid);
+        return (snapshot.Summary, snapshot.Marks.Length);
+    }
+
     private static Snapshot Scan(CubeGridComponent grid)
     {
         var planes = grid.GetPlanes();

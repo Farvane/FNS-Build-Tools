@@ -252,6 +252,7 @@ internal sealed class WeakPointsOverlay : Overlay
                 "holds " + holds, Palette.Orange));
             if (block.Entity.TryGet<BlockRenderComponent>(default) is IHighlightable target) frame.Highlights.Add((target, Palette.Steady(Palette.Orange)));
         }
+        frame.Issues = weak.Count;
         frame.Summary = weak.Count == 0
             ? "No weak points: no single block holds " + MinHolds + "+ blocks on (" + contacts.Rule + ")"
             : weak.Count + " weak point" + (weak.Count == 1 ? "" : "s") + " holding " + MinHolds + "+ blocks; worst holds " + weak[0].Holds +

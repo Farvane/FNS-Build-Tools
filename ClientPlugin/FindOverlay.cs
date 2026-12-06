@@ -33,6 +33,9 @@ internal sealed class FindOverlay : Overlay
 
     public override string Name => "Find blocks";
 
+    /// <summary>Every match of the last computation (for repaint).</summary>
+    public List<CubeBlockComponent> Matched { get; } = new();
+
     /// <summary>Functional matches of the last computation, for the naming selection.</summary>
     public List<(Entity Entity, FunctionalBlockComponent Component, Entity Grid, BoundingBoxI Cells)> Functional { get; } = new();
 
@@ -45,6 +48,7 @@ internal sealed class FindOverlay : Overlay
             SectorLook = (_, _) => Look.Ghost,
         };
         Functional.Clear();
+        Matched.Clear();
         var types = new List<string>();
         var unpainted = 0;
         var outlines = 0;
@@ -74,6 +78,7 @@ internal sealed class FindOverlay : Overlay
             }
             if (!hit) continue;
             matched.Add(block);
+            Matched.Add(block);
             types.Add(name);
             if (block.Entity.TryGet<BlockRenderComponent>(default) is IHighlightable target)
                 frame.Highlights.Add((target, Palette.Steady(Palette.Cyan)));
@@ -89,6 +94,7 @@ internal sealed class FindOverlay : Overlay
             FindMode.Colour => "paint " + (_palette.Count > 0 ? BlockFilter.Hex(_palette[0]) : "?"),
             _ => "paint off the palette (" + _palette.Count + " colours)",
         };
+        frame.Issues = _mode == FindMode.OffPalette ? matched.Count : null;
         frame.Summary = what + ": " + BlockFilter.Summarize(types) +
             (unpainted > 0 && _mode is FindMode.Colour or FindMode.OffPalette ? "; " + unpainted + " unpainted blocks skipped" : "");
         return frame;
@@ -142,10 +148,20 @@ internal sealed partial class InspectTools
         }
         else if (mode == FindMode.OffPalette)
         {
-            palette = BlockFilter.ParseHexList(query);
-            if (palette.Count == 0) palette = PaintPickerPreset(query);
+            palette = ResolvePalette(query);
+            LastPalette = query;
         }
         return _overlays.Start(new FindOverlay(grid, mode, query, palette)) + ". Live until turned off";
+    }
+
+    /// <summary>The palette of the last off-palette find (a preset name or #RRGGBB list), for preflight and snap.</summary>
+    public string? LastPalette { get; set; }
+
+    /// <summary>A list of #RRGGBB colours, or else the colours of the Paint Color Picker preset of that name.</summary>
+    internal List<(byte R, byte G, byte B)> ResolvePalette(string query)
+    {
+        var palette = BlockFilter.ParseHexList(query);
+        return palette.Count > 0 ? palette : PaintPickerPreset(query.Trim());
     }
 
     public string SelectFound()
@@ -158,7 +174,7 @@ internal sealed partial class InspectTools
     }
 
     /// <summary>Colours of a preset saved in FNS Paint Color Picker (its settings.json, "Presets": name → ["#RRGGBB", ...]).</summary>
-    private List<(byte R, byte G, byte B)> PaintPickerPreset(string name)
+    internal List<(byte R, byte G, byte B)> PaintPickerPreset(string name)
     {
         var file = DataFolder is null ? null : Path.Combine(DataFolder, "FNSPaintColorPicker", "settings.json");
         if (file is null || !File.Exists(file))

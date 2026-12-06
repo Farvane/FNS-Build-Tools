@@ -24,6 +24,10 @@
     <Compile Include="../ClientPlugin/SplitAnalysis.cs" Link="SplitAnalysis.cs" />
     <Compile Include="../ClientPlugin/MirrorMath.cs" Link="MirrorMath.cs" />
     <Compile Include="../ClientPlugin/GridStats.cs" Link="GridStats.cs" />
+    <Compile Include="../ClientPlugin/PowerBudget.cs" Link="PowerBudget.cs" />
+    <Compile Include="../ClientPlugin/ExhaustMath.cs" Link="ExhaustMath.cs" />
+    <Compile Include="../ClientPlugin/Spaces.cs" Link="Spaces.cs" />
+    <Compile Include="../ClientPlugin/SnapshotDiff.cs" Link="SnapshotDiff.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />

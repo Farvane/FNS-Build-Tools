@@ -16,7 +16,7 @@ namespace Farvane.BuildTools;
 public sealed class Plugin : IPlugin, IDisposable
 {
     public const string Name = "FNSBuildTools";
-    internal const string Version = "0.12.0";
+    internal const string Version = "0.13.0";
     private const string Label = "[FNS Build Tools] ";
     private static readonly int[] All = { 0, 1, 2 };
 
@@ -77,6 +77,7 @@ public sealed class Plugin : IPlugin, IDisposable
         Overlays = new OverlayController(Symmetry, settings.GhostOpacity);
         Inspect = new InspectTools(Overlays, Symmetry);
         Inspect.DataFolder = SettingsFile is null ? null : Path.GetDirectoryName(Path.GetDirectoryName(SettingsFile));
+        Inspect.SnapshotFolder = SettingsFile is null ? null : Path.Combine(Path.GetDirectoryName(SettingsFile)!, "snapshots");
         if (_worldSelection is { } selection) Inspect.AddToSelection = blocks => selection.Add(blocks);
         if (!Symmetry.IsSupported) return;
         try

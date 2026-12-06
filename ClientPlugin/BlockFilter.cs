@@ -58,6 +58,23 @@ internal static class BlockFilter
     public static bool NearAny((byte R, byte G, byte B) color, IEnumerable<(byte R, byte G, byte B)> palette, int tolerance = ColorTolerance) =>
         palette.Any(p => Near(color, p, tolerance));
 
+    /// <summary>The palette colour closest to <paramref name="color"/> (squared sRGB distance; first wins a tie).</summary>
+    public static (byte R, byte G, byte B) Nearest((byte R, byte G, byte B) color, IReadOnlyList<(byte R, byte G, byte B)> palette)
+    {
+        if (palette.Count == 0) throw new ArgumentException("The palette is empty", nameof(palette));
+        var best = palette[0];
+        var bestDistance = int.MaxValue;
+        foreach (var p in palette)
+        {
+            int dr = color.R - p.R, dg = color.G - p.G, db = color.B - p.B;
+            var d = dr * dr + dg * dg + db * db;
+            if (d >= bestDistance) continue;
+            bestDistance = d;
+            best = p;
+        }
+        return best;
+    }
+
     public static string Hex((byte R, byte G, byte B) c) =>
         "#" + c.R.ToString("X2", CultureInfo.InvariantCulture) + c.G.ToString("X2", CultureInfo.InvariantCulture) + c.B.ToString("X2", CultureInfo.InvariantCulture);
 

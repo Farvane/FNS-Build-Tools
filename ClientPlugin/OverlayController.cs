@@ -26,6 +26,11 @@ internal abstract class Overlay
     public virtual bool IncludeGroup => true;
     /// <summary>Set to force a recompute on the next tick (settings changed, aim moved).</summary>
     public bool Dirty { get; set; }
+    /// <summary>
+    /// Recompute when a grid of the group changes (blocks placed or removed). Heavy overlays (whole-grid flood fills)
+    /// say false: a change only marks them out of date, and Refresh recomputes, so building does not stutter.
+    /// </summary>
+    public virtual bool RecomputeOnChange => true;
     /// <summary>Called every tick before change detection; may set <see cref="Dirty"/>.</summary>
     public virtual void Poll() { }
     public abstract OverlayFrame Compute(IReadOnlyList<CubeGridComponent> grids);
@@ -56,6 +61,7 @@ internal sealed class OverlayController : IDisposable
     private DispatcherTimer? _timer;
     private int _drawFailed;
     private float _opacity;
+    private bool _stale;
 
     public OverlayController(SymmetryController context, float opacity)
     {
@@ -97,7 +103,12 @@ internal sealed class OverlayController : IDisposable
     public T? CurrentAs<T>() where T : Overlay => _current as T;
 
     /// <summary>"Conveyor view (live): ..." for the tools screen, or null when no overlay runs.</summary>
-    public string? Summary => _current is { } overlay && Volatile.Read(ref _frame) is { } frame ? overlay.Name + " (live): " + frame.Summary : null;
+    public string? Summary => _current is { } overlay && Volatile.Read(ref _frame) is { } frame
+        ? overlay.Name + (_stale ? " (out of date: blocks changed; press Refresh)" : overlay.RecomputeOnChange ? " (live)" : "") + ": " + frame.Summary
+        : null;
+
+    /// <summary>The running overlay no longer matches the grid (it does not recompute on change).</summary>
+    public bool Stale => _stale;
 
     public void RequireAvailable()
     {
@@ -124,6 +135,7 @@ internal sealed class OverlayController : IDisposable
         _timer?.Stop();
         _timer = null;
         _current = null;
+        _stale = false;
         Volatile.Write(ref _frame, null);
         _grids.Clear();
         try
@@ -152,6 +164,7 @@ internal sealed class OverlayController : IDisposable
         _grids.Clear();
         foreach (var g in grids) _grids.Add((new WeakReference<CubeGridComponent>(g), g.CubeBlockStorage.Version));
         overlay.Dirty = false;
+        _stale = false;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var frame = overlay.Compute(grids);
         var computeMs = watch.ElapsedMilliseconds;
@@ -175,7 +188,16 @@ internal sealed class OverlayController : IDisposable
                 return;
             }
             overlay.Poll();
-            if (overlay.Dirty || Changed(root, overlay.IncludeGroup)) Recompute();
+            if (overlay.Dirty) Recompute();
+            else if (!_stale && Changed(root, overlay.IncludeGroup))
+            {
+                if (overlay.RecomputeOnChange) Recompute();
+                else
+                {
+                    _stale = true;
+                    _engine.KeepApplied();
+                }
+            }
             else _engine.KeepApplied();
         }
         catch (Exception error)
@@ -193,6 +215,14 @@ internal sealed class OverlayController : IDisposable
         var current = GroupOf(root);
         return current.Count != _grids.Count ||
             current.Any(g => !_grids.Any(k => k.Grid.TryGetTarget(out var known) && ReferenceEquals(known, g)));
+    }
+
+    /// <summary>Computes <paramref name="overlay"/> once without showing it (the preflight check reads its summary and issues).</summary>
+    public OverlayFrame Evaluate(Overlay overlay)
+    {
+        RequireAvailable();
+        if (!overlay.Root.TryGetTarget(out var root) || root.GridClosing) throw new InvalidOperationException("The grid is gone");
+        return overlay.Compute(overlay.IncludeGroup ? GroupOf(root) : new List<CubeGridComponent> { root });
     }
 
     /// <summary>The root grid first, then the rest of its ship group (rotors, pistons, hinges, connectors).</summary>

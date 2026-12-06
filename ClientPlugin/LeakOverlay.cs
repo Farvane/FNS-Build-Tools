@@ -31,6 +31,7 @@ internal sealed class LeakOverlay : Overlay
         {
             return new OverlayFrame
             {
+                Issues = result.Status == RoomStatus.Enclosed ? 0 : null,
                 Summary = result.Status switch
                 {
                     RoomStatus.Enclosed => string.Format(CultureInfo.InvariantCulture, "Sealed: no way out from here ({0:N0} cells, {1:0.#} m³)",
@@ -40,7 +41,7 @@ internal sealed class LeakOverlay : Overlay
                 },
             };
         }
-        var frame = new OverlayFrame { BlockLook = _ => Look.Ghost, SectorLook = (_, _) => Look.Ghost };
+        var frame = new OverlayFrame { BlockLook = _ => Look.Ghost, SectorLook = (_, _) => Look.Ghost, Issues = 1 };
         var drawing = frame.DrawingFor(grid);
         var c = (float)GridMath.CellSize;
         Vector3 Centre((int X, int Y, int Z) cell) => new(cell.X * c, cell.Y * c, cell.Z * c);

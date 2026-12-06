@@ -42,11 +42,13 @@ internal sealed partial class InspectTools
         var data = new GridStatsData(string.IsNullOrWhiteSpace(name) ? "Grid" : name, grids.Count, blocks, pcu, allPhysics ? physicsMass : definitionMass,
             (spans.X.Count * c, spans.Y.Count * c, spans.Z.Count * c),
             GridStats.Totals(types).Select(t => (t.Key, (int)t.Amount)).ToList(), GridStats.Totals(components));
-        return GridStats.Format(data);
+        var power = PowerBudget.Format(PowerBudget.Pools(PowerLines(grids, out var serverRead)));
+        return GridStats.Format(data) + Environment.NewLine + power +
+            (serverRead ? "" : Environment.NewLine + "  (joined game: generators and solar are server-side and not counted)");
     }
 
     /// <summary>"… : …\SteelPlate_ItemDefinition.def" → "SteelPlate".</summary>
-    private static string ItemName(string? text)
+    internal static string ItemName(string? text)
     {
         var s = text ?? "?";
         s = s.Substring(s.LastIndexOfAny(new[] { '\\', '/' }) + 1);

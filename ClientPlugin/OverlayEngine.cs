@@ -41,6 +41,8 @@ internal sealed class OverlayFrame
     public List<(IHighlightable Target, HighlightProperties Properties)> Highlights { get; } = new();
     public List<GridDrawing> Drawings { get; } = new();
     public string Summary { get; set; } = "";
+    /// <summary>Problems found, for the preflight check (null: the overlay only shows, it does not judge).</summary>
+    public int? Issues { get; set; }
 
     public GridDrawing DrawingFor(CubeGridComponent grid)
     {

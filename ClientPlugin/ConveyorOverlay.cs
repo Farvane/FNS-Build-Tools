@@ -76,7 +76,10 @@ internal sealed class ConveyorOverlay : Overlay
                 frame.DrawingFor(scan.Grid).Boxes.Add((new BoundingBoxI(cell, cell), color, 3f));
             }
         }
-        frame.Summary = ConveyorAnalysis.Summarize(allBlocks, scans.SelectMany(s => s.Verdicts).ToList());
+        var verdicts = scans.SelectMany(s => s.Verdicts).ToList();
+        frame.Summary = ConveyorAnalysis.Summarize(allBlocks, verdicts);
+        // Touching pairs are seen from both ports; near misses once. Open ends are normal (unused ports).
+        frame.Issues = verdicts.Count(v => v.State is PortState.NotLinked or PortState.UnderConstruction) / 2 + verdicts.Count(v => v.State == PortState.NearMiss);
         if (grids.Count > 1) frame.Summary += " (" + grids.Count + " grids: the target and its subgrids or docked ships)";
         return frame;
     }

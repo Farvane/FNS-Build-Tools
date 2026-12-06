@@ -29,6 +29,19 @@ internal static class StudioLightingLink
     internal static IReadOnlyList<string> PresetNames =>
         PresetsAvailable ? (string[]?)AccessTools.Property(BridgeType!, "PresetNames")!.GetValue(null) ?? Array.Empty<string>() : Array.Empty<string>();
 
+    /// <summary>Name of the preset in use, or null (custom values, or Studio Lighting 1.0).</summary>
+    internal static string? ActivePreset =>
+        Installed && AccessTools.Property(BridgeType!, "ActivePreset") is { } property ? property.GetValue(null) as string : null;
+
+    /// <summary>Studio Lighting 1.2+ flips between two chosen presets.</summary>
+    internal static bool CompareAvailable => Installed && AccessTools.Method(BridgeType!, "ToggleCompare") is not null;
+
+    internal static string ToggleCompare()
+    {
+        if (!CompareAvailable) throw new InvalidOperationException("This FNS Studio Lighting version has no A/B compare.");
+        return Call("ToggleCompare", null) ?? "Compare toggled.";
+    }
+
     /// <summary>Loads a preset and turns studio lighting on; returns its status text.</summary>
     internal static string ApplyPreset(string name)
     {

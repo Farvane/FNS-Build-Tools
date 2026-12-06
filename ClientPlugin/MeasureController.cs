@@ -126,6 +126,8 @@ internal sealed class MeasureController : IDisposable
         return "Clear width here: " + string.Join(" · ", parts);
     }
 
+    public bool ReadoutOn => Current.Readout;
+
     public string ToggleReadout()
     {
         var on = !Current.Readout;
