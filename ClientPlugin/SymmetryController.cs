@@ -24,7 +24,7 @@ internal sealed class SymmetryController : IDisposable
     internal const string OwnerId = "farvane.fns-build-tools";
     /// <summary>The SE2 build this release was tested on. Other builds run too; any hook a game update moved turns
     /// off only the feature that needs it (see <see cref="Reflect"/>).</summary>
-    internal const string ValidatedBuild = "4.0.0.3169";
+    internal const string ValidatedBuild = "4.1.1.84";
 
     /// <summary>The running SE2 build (Game2.Simulation assembly version).</summary>
     internal static readonly string GameBuild = typeof(GridPlacementTarget).Assembly.GetName().Version?.ToString() ?? "unknown";

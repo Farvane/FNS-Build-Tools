@@ -10,7 +10,7 @@ the same replicated symmetry call as the vanilla symmetry setup and writes
 nothing to disk.
 
 Requires **Pulsar Modern**. Build Tools is not tied to one game build. It was
-validated on **SE2 4.0.0.3169**, and on any other build it still loads. If a
+validated on **SE2 4.1.1.84**, and on any other build it still loads. If a
 game update moved something a feature depends on, only that feature turns off,
 and the Build Tools screen and the SE2 log say which one. The screen header shows
 the running build. It runs on **Windows**, and on **Linux** under Steam Play
@@ -559,7 +559,7 @@ through a cell center. Both are exact. SE2 grid cells are 0.25 m.
 - [ ] Freeze: a rotor/hinge subgrid stays held; thrusters do nothing; Unfreeze restores thrust and lets it move.
 - [ ] Freeze refuses on a station or a voxel-anchored grid, and Unfreeze never touches one.
 - [ ] Freeze, save, reload: the grid loads dynamic and at rest (confirms the freeze is session-only).
-- [ ] Build Tools loads on a game build other than 4.0.0.3169; the header shows "validated on 4.0.0.3169".
+- [ ] Build Tools loads on a game build other than 4.1.1.84; the header shows "validated on 4.1.1.84".
 - [ ] Linux (Proton): the plugin appears in Pulsar, loads, and the hotkeys work.
 - [ ] Not tested yet: a dedicated server or a multiplayer client.
 
