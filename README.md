@@ -1,6 +1,7 @@
 # \[FNS\] GRIDWORX - Build Tools
 
-**v0.14.0 preview.** Symmetry to CoG and Home Grid are verified in-game
+**v1.0.0.** The first PluginHub release (the feature set of v0.14.0, validated on
+SE2 4.1.1.84). Symmetry to CoG and Home Grid are verified in-game
 (single-player). An optional Pulsar Modern client
 plugin for Space Engineers 2 with precision construction helpers.
 
