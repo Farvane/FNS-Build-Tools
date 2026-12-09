@@ -25,17 +25,29 @@ internal sealed class PaintJob
     public void Run<TContext>(TContext context)
     {
         // All or nothing, as the paint gun checks each grid: every grid touched must pass before any block changes.
-        var grids = new HashSet<Entity>(ReferenceEqualityComparer.Instance);
-        foreach (var (server, _) in _paints)
+        // Blocks ground away since (an undo after grinding) are skipped here as in the paint loop below.
+        try
         {
-            var grid = ServerRules.Root(server);
-            if (!grids.Add(grid)) continue;
-            if (ServerRules.Check(grid, ServerRules.Need.Owner | ServerRules.Need.Customize) is { } refused)
+            var grids = new HashSet<Entity>(ReferenceEqualityComparer.Instance);
+            foreach (var (server, _) in _paints)
             {
-                Refused = refused;
-                Done = true;
-                return;
+                if (server.TryGet<CubeBlockComponent>(default) is not { IsDestroyed: false }) continue;
+                var grid = ServerRules.Root(server);
+                if (!grids.Add(grid)) continue;
+                if (ServerRules.Check(grid, ServerRules.Need.Owner | ServerRules.Need.Customize) is { } refused)
+                {
+                    Refused = refused;
+                    Done = true;
+                    return;
+                }
             }
+        }
+        catch (Exception error)
+        {
+            Diag.Failed("Repaint permission check", error);
+            Refused = "the game's permission check failed (" + error.GetType().Name + "), so nothing was changed";
+            Done = true;
+            return;
         }
         try
         {
