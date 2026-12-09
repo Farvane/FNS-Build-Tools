@@ -240,9 +240,19 @@ internal static class MirrorPlanner
         /// <summary>Placed blocks whose cell box differs from the plan (pivot convention wrong).</summary>
         public int Misplaced { get; private set; }
         public string? Error { get; private set; }
+        /// <summary>Why the game's rules refused the fix (creative only, owner, safe zone); nothing was placed.</summary>
+        public string? Refused { get; private set; }
         public volatile bool Done;
 
         public void Run<TContext>(TContext context)
+        {
+            Refused = ServerRules.Check(_grid, ServerRules.Need.Creative | ServerRules.Need.Owner | ServerRules.Need.PlaceBlocks,
+                _placements.Select(p => p.Box));
+            if (Refused is null) Place();
+            Done = true;
+        }
+
+        private void Place()
         {
             try
             {
@@ -273,7 +283,6 @@ internal static class MirrorPlanner
                 Error = error.GetType().Name + ": " + error.Message;
                 Diag.Failed("Fix asymmetry placement", error);
             }
-            Done = true;
         }
     }
 
@@ -290,9 +299,18 @@ internal static class MirrorPlanner
 
         public int Removed { get; private set; }
         public string? Error { get; private set; }
+        /// <summary>Why the game's rules refused the undo; nothing was removed.</summary>
+        public string? Refused { get; private set; }
         public volatile bool Done;
 
         public void Run<TContext>(TContext context)
+        {
+            Refused = ServerRules.Check(_grid, ServerRules.Need.Creative | ServerRules.Need.Owner | ServerRules.Need.PlaceBlocks, _boxes);
+            if (Refused is null) Remove();
+            Done = true;
+        }
+
+        private void Remove()
         {
             try
             {
@@ -310,7 +328,6 @@ internal static class MirrorPlanner
                 Error = error.GetType().Name + ": " + error.Message;
                 Diag.Failed("Fix asymmetry undo", error);
             }
-            Done = true;
         }
     }
 }
@@ -431,6 +448,7 @@ internal sealed partial class InspectTools
         ServerRename.Post(replication, job);
         Await(() => job.Done, () =>
         {
+            if (job.Refused is not null) return "Fix not applied: " + job.Refused + ". Nothing was placed";
             if (job.Error is not null) return "Fix failed: " + job.Error + ". Nothing may have been placed; check the SE2 log";
             _lastFix = (new WeakReference<CubeGridComponent>(grid), new WeakReference<Entity>(server), job.Placed.ToList());
             _overlays.Stop();
@@ -450,8 +468,12 @@ internal sealed partial class InspectTools
         var (replication, _) = ServerRename.ClientReplication(client.Entity.GetSession(), "Undo fix");
         var job = new MirrorPlanner.RemoveJob(server, last.Boxes);
         ServerRename.Post(replication, job);
-        _lastFix = null;
-        Await(() => job.Done, () => job.Error is not null ? "Undo failed: " + job.Error : "Removed " + job.Removed + " block(s) the fix placed", report);
+        Await(() => job.Done, () =>
+        {
+            if (job.Refused is not null) return "Undo refused: " + job.Refused + ". Nothing was removed";
+            _lastFix = null;
+            return job.Error is not null ? "Undo failed: " + job.Error : "Removed " + job.Removed + " block(s) the fix placed";
+        }, report);
     }
 
     /// <summary>

@@ -1,7 +1,9 @@
 # \[FNS\] GRIDWORX - Build Tools
 
-**v1.0.0.** The first PluginHub release (the feature set of v0.14.0, validated on
-SE2 4.1.1.84). Symmetry to CoG and Home Grid are verified in-game
+**v1.0.1.** The tools that change a grid now follow the game's rules (see
+[Survival and hosted games](#survival-and-hosted-games)); validated on SE2
+4.1.1.90. v1.0.0 was the first PluginHub release (the feature set of v0.14.0).
+Symmetry to CoG and Home Grid are verified in-game
 (single-player). An optional Pulsar Modern client
 plugin for Space Engineers 2 with precision construction helpers.
 
@@ -11,12 +13,33 @@ the same replicated symmetry call as the vanilla symmetry setup and writes
 nothing to disk.
 
 Requires **Pulsar Modern**. Build Tools is not tied to one game build. It was
-validated on **SE2 4.1.1.84**, and on any other build it still loads. If a
+validated on **SE2 4.1.1.90**, and on any other build it still loads. If a
 game update moved something a feature depends on, only that feature turns off,
 and the Build Tools screen and the SE2 log say which one. The screen header shows
 the running build. It runs on **Windows**, and on **Linux** under Steam Play
 (Proton) or natively wherever Pulsar runs; the plugin is managed code with no OS
 calls. Windows is the release test platform; multiplayer is not yet validated.
+
+### Survival and hosted games
+
+Four tools change a grid on the game's in-process server (single-player, or a
+game you host): fix asymmetry, repaint, rename and freeze. Each one makes the
+same checks the game makes for the matching vanilla action, before anything
+changes, and refuses with the reason if one fails:
+
+| Tool | Allowed when |
+|---|---|
+| Fix asymmetry (apply and undo) | Creative mode, your own grid, and block placement allowed there |
+| Repaint, snap to palette (and undo) | Your own grid, and painting allowed there (not in a safe zone); works in survival |
+| Rename | Your own grid; works in survival |
+| Freeze | Creative mode and your own grid |
+
+In survival, fix asymmetry does not run: it would place finished blocks with no
+components. Freeze is creative only because the game has no player action that
+makes a grid static. "Your own grid" is the grid's owner as the game records it,
+so another player's grid, an unowned grid or an NPC grid is refused. The
+refusal applies to the whole action: a repaint or rename that touches one grid
+you do not own changes nothing.
 
 v0.2 adds **Home Grid**. It moves the grid so its CoG (or CoM) sits at world
 0,0,0, squared to the world axes. Anything on its rotors, pistons, hinges and
@@ -107,13 +130,14 @@ and does nothing on its own; remove it from your Pulsar profile.
    preview** and **Apply names**. Numbering is alphabetical by current name.
 
 First-person selection closes the Build Tools screen first, so the aim and F
-are free. Applying names or unloading the plugin stops selection and clears the
+are free. While it is on, doors and terminals do not respond to use; turn
+selection off to use them. Applying names or unloading the plugin stops selection and clears the
 highlights. Naming is independent of the symmetry hooks, so it still works when
 symmetry is unsupported in a build.
 
 Renaming needs single-player or a hosted game: the names
 are written on the in-process server, the same way the vanilla Control Panel
-renames a block. The SE2 log records `Server renamed N of N block(s)` and a
+renames a block, and only on grids you own. The SE2 log records `Server renamed N of N block(s)` and a
 `Rename check` line once the new names reach your view.
 
 ## Radial menu (v0.9.0)
@@ -213,7 +237,9 @@ them. A block whose name has `Left`/`Right` or `LH`/`RH` (such as
 `HalfSlopedPanel2x1LeftHeavy250`) gets its counterpart, turned to mirror it;
 the counterpart's mirror axis comes from comparing the two blocks' shapes.
 **Apply fix** places the plan fully built on the server, painted like its
-source, in one step (single-player or a game you host; up to 500 blocks).
+source, in one step (single-player or a game you host; up to 500 blocks;
+creative mode and your own grid only, see
+[Survival and hosted games](#survival-and-hosted-games)).
 **Undo last fix** removes exactly those blocks (up to 64; keep fixes small).
 **Check mirror rules** compares the rules with blocks that already have their
 twin; on a ship built with vanilla symmetry, mismatches point at blocks the
@@ -300,7 +326,8 @@ you type (#RRGGBB). **Snap off-palette to nearest** paints every off-palette
 block of the ship with its nearest palette colour (the Off-palette find's preset
 or list, else the last one used) and then checks that none is left off the
 palette. Both run on the in-process server (single-player or host), up to 5,000
-blocks; **Undo repaint** puts the previous paint back.
+blocks, on grids you own and not in a safe zone; **Undo repaint** puts the
+previous paint back.
 
 ## Conveyor view (v0.11)
 
@@ -467,6 +494,9 @@ another ship doesn't move it. Press it again on the same grid to release it.
 - **Stations:** grids that are already static, such as stations and grids
   anchored to voxels, are left alone. Build Tools only unfreezes grids that it
   froze.
+- **Who can freeze:** creative mode only, on a grid you own (see
+  [Survival and hosted games](#survival-and-hosted-games)). The brake
+  fallback below checks the same.
 - **Where it works:** single-player, or a game you host. The change is made on
   the in-process server, the same way naming renames blocks. The grid info
   panel shows "Frozen by Build Tools" for a frozen grid.
@@ -560,7 +590,9 @@ through a cell center. Both are exact. SE2 grid cells are 0.25 m.
 - [ ] Freeze: a rotor/hinge subgrid stays held; thrusters do nothing; Unfreeze restores thrust and lets it move.
 - [ ] Freeze refuses on a station or a voxel-anchored grid, and Unfreeze never touches one.
 - [ ] Freeze, save, reload: the grid loads dynamic and at rest (confirms the freeze is session-only).
-- [ ] Build Tools loads on a game build other than 4.1.1.84; the header shows "validated on 4.1.1.84".
+- [ ] Build Tools loads on a game build other than 4.1.1.90; the header shows "validated on 4.1.1.90".
+- [ ] Survival: Apply fix, Undo fix and Freeze refuse with "creative mode only"; Repaint and Rename work on your own grid.
+- [ ] Another player's grid (or an unowned grid): every tool that changes a grid refuses with "not your grid" and changes nothing.
 - [ ] Linux (Proton): the plugin appears in Pulsar, loads, and the hotkeys work.
 - [ ] Not tested yet: a dedicated server or a multiplayer client.
 

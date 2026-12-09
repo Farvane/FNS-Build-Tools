@@ -16,7 +16,7 @@ namespace Farvane.BuildTools;
 public sealed class Plugin : IPlugin, IDisposable
 {
     public const string Name = "FNSBuildTools";
-    internal const string Version = "1.0.0";
+    internal const string Version = "1.0.1";
     private const string Label = "[FNS Build Tools] ";
     private static readonly int[] All = { 0, 1, 2 };
 
@@ -198,7 +198,7 @@ public sealed class Plugin : IPlugin, IDisposable
     internal NamingDraft Draft { get; set; } = new("", "HGR", "DOOR", 1, 2, 0);
 
     internal string NamingStatus => _namingError ?? (_worldSelection?.Enabled == true
-        ? "First-person selection active — equip a block, aim at a functional block, and press F to toggle it."
+        ? "First-person selection active — equip a block, aim at a functional block, and press F to toggle it. Doors and terminals do not respond until selection is off."
         : "Ready — use first-person selection or the vanilla Control Panel.");
 
     internal bool WorldSelectionEnabled => _worldSelection?.Enabled == true;
@@ -228,7 +228,8 @@ public sealed class Plugin : IPlugin, IDisposable
         if (_selection is null) throw new InvalidOperationException(NamingStatus);
         // Both first-person and Control Panel selections are renamed on the in-process server (the client may not
         // set the sync property). ServerRename validates every block before anything changes.
-        var status = ServerRename.Apply(plans.Select(plan => (plan.Target, plan.Proposed)).ToList());
+        var status = ServerRename.Apply(plans.Select(plan => (plan.Target, plan.Proposed)).ToList(),
+            reason => ShowScreen<ToastScreen>(new ToastScreenModel(reason), showCursor: false, ScreenLayer.Top));
         _worldSelection?.SetEnabled(false);
         _worldSelection?.Clear();
         _selection.Clear();

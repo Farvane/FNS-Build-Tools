@@ -88,8 +88,12 @@ internal static class ServerRename
         return true;
     }
 
-    /// <summary>Validates every block, then posts all renames to the server in one action. Throws before anything changes.</summary>
-    internal static string Apply(IReadOnlyList<(object Target, string Name)> renames)
+    /// <summary>
+    /// Validates every block, then posts all renames to the server in one action. Throws before anything changes.
+    /// If the game's rules refuse the renames (not your grid), <paramref name="refused"/> gets the reason once the
+    /// server has answered.
+    /// </summary>
+    internal static string Apply(IReadOnlyList<(object Target, string Name)> renames, Action<string>? refused = null)
     {
         if (renames.Count == 0) return "Nothing to rename.";
         if (!Available)
@@ -114,8 +118,9 @@ internal static class ServerRename
             PanelBlock block => new Job(ClientEntityOf(replay, ServerEntityOf(block)), ServerEntityOf(block), rename.Name),
             _ => throw new InvalidOperationException("A selected block is no longer available."),
         }).ToList();
-        Post(replication, new Batch(jobs));
-        ScheduleCheck(jobs);
+        var batch = new Batch(jobs);
+        Post(replication, batch);
+        ScheduleCheck(batch, refused);
         Diag.Info("Sent " + jobs.Count + " rename(s) to the server.");
         return "Renaming " + jobs.Count + " block(s)…";
     }
@@ -175,14 +180,19 @@ internal static class ServerRename
         return (replication, replay);
     }
 
-    private static void ScheduleCheck(IReadOnlyList<Job> jobs)
+    private static void ScheduleCheck(Batch batch, Action<string>? refused)
     {
-        var checkable = jobs.Where(job => job.Client is not null).ToList();
-        if (checkable.Count == 0) return;
+        var checkable = batch.Jobs.Where(job => job.Client is not null).ToList();
+        if (checkable.Count == 0 && refused is null) return;
         var timer = new DispatcherTimer { Interval = CheckDelay };
         timer.Tick += (_, _) =>
         {
             timer.Stop();
+            if (batch.Refused is { } reason)
+            {
+                refused?.Invoke("Rename refused: " + reason + ". No block was renamed");
+                return;
+            }
             try
             {
                 var shown = checkable.Count(job => job.Client!.TryGet<FunctionalBlockComponent>(default)?.DisplayName.RawText == job.Escaped);
@@ -208,14 +218,27 @@ internal static class ServerRename
         internal string Escaped { get; }
     }
 
-    /// <summary>Runs on the in-process server: writes the names.</summary>
+    /// <summary>Runs on the in-process server: writes the names, if the player owns every block's grid.</summary>
     private sealed class Batch
     {
         private readonly IReadOnlyList<Job> _jobs;
+        private volatile string? _refused;
         internal Batch(IReadOnlyList<Job> jobs) => _jobs = jobs;
+
+        internal IReadOnlyList<Job> Jobs => _jobs;
+        /// <summary>Why the game's rules refused the batch; set on the server thread before anything changed.</summary>
+        internal string? Refused => _refused;
 
         public void Run<TContext>(TContext context)
         {
+            // All or nothing: every block's grid must belong to the player before any name changes.
+            foreach (var job in _jobs)
+            {
+                if (ServerRules.Check(job.Server, ServerRules.Need.Owner) is not { } reason) continue;
+                _refused = reason;
+                Diag.Info("Server rename refused (" + reason + "): " + job.Server.DebugName + ".");
+                return;
+            }
             var renamed = 0;
             foreach (var job in _jobs)
             {

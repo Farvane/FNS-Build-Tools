@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using Keen.Game2.Simulation.GameSystems.Identities;
+using Keen.Game2.Simulation.GameSystems.Ownership;
+using Keen.Game2.Simulation.GameSystems.Permissions;
+using Keen.Game2.Simulation.GameSystems.Player;
+using Keen.Game2.Simulation.WorldObjects.CubeGrids;
+using Keen.VRage.Core.Game.Components;
+using Keen.VRage.Core.Game.Data;
+using Keen.VRage.Core.Game.Systems;
+using Keen.VRage.DCS.Components;
+using Keen.VRage.Library.Mathematics;
+
+namespace Farvane.BuildTools;
+
+/// <summary>
+/// The checks the game makes before a player changes a grid, for the tools that change the world on the in-process
+/// server (fix asymmetry, repaint, rename, freeze). Call <see cref="Check"/> on the server thread, inside the job,
+/// before anything changes.
+/// </summary>
+/// <remarks>
+/// Mirrors the vanilla server handlers: CommonValidators.ValidateEntityOwnership (owner of the root entity),
+/// PaintToolComponent.PaintBlock/PaintShip (IGameplayRules.CanCustomize, which refuses safe zones) and
+/// BlockPlacerNetworkStories.DeleteBlocksInVolumeImpl (IGameMode.IsCreative, IGameplayRules.CanPlaceBlocks per block
+/// box). The player is the server's local identity (IPlayerIdentityProvider.LocalIdentity), the one the in-process
+/// client acts as. Fails closed: if anything needed is missing, the action is refused.
+/// </remarks>
+internal static class ServerRules
+{
+    [Flags]
+    internal enum Need
+    {
+        /// <summary>The player owns the target's root grid.</summary>
+        Owner = 1,
+        /// <summary>The player is in creative mode.</summary>
+        Creative = 2,
+        /// <summary>The gameplay rules allow customizing (painting) the target: no safe zone in the way.</summary>
+        Customize = 4,
+        /// <summary>The gameplay rules allow placing or removing blocks in the given cell boxes of the target grid.</summary>
+        PlaceBlocks = 8,
+    }
+
+    internal const string NotOwner = "not your grid";
+    internal const string NotCreative = "creative mode only";
+    internal const string NotAllowed = "not allowed here (safe zone or server rules)";
+
+    /// <summary>
+    /// Null when the local player may make the change to <paramref name="serverTarget"/> (a server grid or block),
+    /// otherwise the reason in plain words. <paramref name="boxes"/> are grid cells, for <see cref="Need.PlaceBlocks"/>.
+    /// Server thread only.
+    /// </summary>
+    internal static string? Check(Entity serverTarget, Need need, IEnumerable<BoundingBoxI>? boxes = null)
+    {
+        try
+        {
+            var session = serverTarget.GetSession();
+            var identity = LocalIdentity(session);
+            if ((need & Need.Creative) != 0 && !session.Get<IGameMode>().IsCreative(identity)) return NotCreative;
+            var root = Root(serverTarget);
+            if ((need & Need.Owner) != 0 && !session.Get<PermissionsSessionComponent>().IsOwner(root, identity)) return NotOwner;
+            var rules = session.Get<IGameplayRules>();
+            if ((need & Need.Customize) != 0)
+            {
+                var context = new IGameplayRules.EntityCustomizationContext { Target = serverTarget };
+                if (!rules.CanCustomize(in context).Allowed) return NotAllowed;
+            }
+            if ((need & Need.PlaceBlocks) != 0)
+            {
+                var grid = serverTarget.Get<CubeGridComponent>();
+                var world = EntityTransformFunctions.GetWorldTransform(grid.Entity.Data);
+                foreach (var box in boxes ?? Array.Empty<BoundingBoxI>())
+                {
+                    var context = new IGameplayRules.BlockOperationContext
+                    {
+                        Requester = identity,
+                        TargetGrid = grid.Entity,
+                        Area = CubeGridCoords.GridToWorldOriented(box, world),
+                    };
+                    if (!rules.CanPlaceBlocks(in context).Allowed) return NotAllowed;
+                }
+            }
+            return null;
+        }
+        catch (Exception error)
+        {
+            Diag.Failed("Permission check", error);
+            return "the game's permission check is unavailable (" + error.GetType().Name + "), so nothing was changed";
+        }
+    }
+
+    /// <summary>The identity the in-process client plays as.</summary>
+    private static IdentityId LocalIdentity(Session session) =>
+        (session.TryGet<IPlayerIdentityProvider>() ?? session.TryGet<IdentitiesSessionComponent>()
+            ?? throw new InvalidOperationException("no player identities on this session")).LocalIdentity;
+
+    /// <summary>The top of the entity hierarchy (a block's grid), as ValidateEntityOwnership walks it.</summary>
+    internal static Entity Root(Entity entity)
+    {
+        var hierarchy = entity.TryGet<HierarchyComponent>();
+        while (hierarchy?.Parent is { } parent)
+        {
+            entity = parent;
+            hierarchy = entity.TryGet<HierarchyComponent>();
+        }
+        return entity;
+    }
+}

@@ -18,10 +18,25 @@ internal sealed class PaintJob
 
     public int Painted { get; private set; }
     public string? Error { get; private set; }
+    /// <summary>Why the game's rules refused the repaint (owner, safe zone); no block was painted.</summary>
+    public string? Refused { get; private set; }
     public volatile bool Done;
 
     public void Run<TContext>(TContext context)
     {
+        // All or nothing, as the paint gun checks each grid: every grid touched must pass before any block changes.
+        var grids = new HashSet<Entity>(ReferenceEqualityComparer.Instance);
+        foreach (var (server, _) in _paints)
+        {
+            var grid = ServerRules.Root(server);
+            if (!grids.Add(grid)) continue;
+            if (ServerRules.Check(grid, ServerRules.Need.Owner | ServerRules.Need.Customize) is { } refused)
+            {
+                Refused = refused;
+                Done = true;
+                return;
+            }
+        }
         try
         {
             foreach (var (server, color) in _paints)
@@ -98,8 +113,12 @@ internal sealed partial class InspectTools
         var (replication, _) = ServerRename.ClientReplication(grid.GetSession(), "Undo repaint");
         var job = new PaintJob(paints);
         ServerRename.Post(replication, job);
-        _lastRepaint = null;
-        Await(() => job.Done, () => job.Error is not null ? "Undo failed: " + job.Error : "Put back the paint of " + job.Painted + " block(s)", report);
+        Await(() => job.Done, () =>
+        {
+            if (job.Refused is not null) return "Undo refused: " + job.Refused + ". No paint changed";
+            _lastRepaint = null;
+            return job.Error is not null ? "Undo failed: " + job.Error : "Put back the paint of " + job.Painted + " block(s)";
+        }, report);
     }
 
     private void Repaint(CubeGridComponent grid, IReadOnlyList<(CubeBlockComponent Block, ColorHSV? Color)> paints, string done, Action<string> report,
@@ -120,6 +139,7 @@ internal sealed partial class InspectTools
         ServerRename.Post(replication, job);
         Await(() => job.Done, () =>
         {
+            if (job.Refused is not null) return "Repaint refused: " + job.Refused + ". No paint changed";
             if (job.Error is not null) return "Repaint failed: " + job.Error + ". Some blocks may have changed; Undo repaint puts them back";
             _lastRepaint = undo;
             _lastRepaintGrid = grid.Entity;

@@ -170,16 +170,25 @@ internal sealed class FreezeController : IDisposable
     {
         var server = grid.TryGetSession<IGameServer>()
             ?? throw new InvalidOperationException(Feature + " needs single-player or a game you host");
-        var record = new Record(grid.Entity, name, brake: true) { Server = server };
-        _frozen.Add(record);
-        server.StopEntityMovement(grid.Entity);
-        if (_brake is null)
+        // Same rules as the static freeze, checked on the server before the brake starts.
+        var (replication, replay) = ServerRename.ClientReplication(grid.Entity.GetSession(), Feature);
+        var gate = new GateJob(ServerRename.ServerEntityOf(replay, grid.Entity));
+        ServerRename.Post(replication, gate);
+        Later(() =>
         {
-            _brake = new DispatcherTimer { Interval = BrakeInterval };
-            _brake.Tick += (_, _) => Brake();
-        }
-        _brake.Start();
-        report(name + " held in place (brake mode: this game build does not support static freezing). A hard bump may nudge it slightly. Freeze again to release");
+            if (!gate.Done) return "Could not freeze " + name + ": the server has not answered. Try again";
+            if (gate.Refused is { } refused) return "Could not freeze " + name + ": " + refused;
+            var record = new Record(grid.Entity, name, brake: true) { Server = server };
+            _frozen.Add(record);
+            server.StopEntityMovement(grid.Entity);
+            if (_brake is null)
+            {
+                _brake = new DispatcherTimer { Interval = BrakeInterval };
+                _brake.Tick += (_, _) => Brake();
+            }
+            _brake.Start();
+            return name + " held in place (brake mode: this game build does not support static freezing). A hard bump may nudge it slightly. Freeze again to release";
+        }, report);
     }
 
     private void Unfreeze(Record record, Action<string> report)
@@ -290,6 +299,12 @@ internal sealed class FreezeController : IDisposable
                 }
                 if (_freeze)
                 {
+                    // Vanilla has no player action that makes a grid static: creative only, on the player's own grid.
+                    if (ServerRules.Check(_server, ServerRules.Need.Creative | ServerRules.Need.Owner) is { } refused)
+                    {
+                        _error = refused;
+                        return;
+                    }
                     if (IsStatic(physics) == true)
                     {
                         _wasStatic = true;
@@ -315,6 +330,25 @@ internal sealed class FreezeController : IDisposable
             {
                 _done = true;
             }
+        }
+    }
+
+    /// <summary>Runs on the in-process server: checks the freeze rules only (brake fallback).</summary>
+    private sealed class GateJob
+    {
+        private readonly Entity _server;
+        private volatile bool _done;
+        private volatile string? _refused;
+
+        internal GateJob(Entity server) => _server = server;
+
+        internal bool Done => _done;
+        internal string? Refused => _refused;
+
+        public void Run<TContext>(TContext context)
+        {
+            _refused = ServerRules.Check(_server, ServerRules.Need.Creative | ServerRules.Need.Owner);
+            _done = true;
         }
     }
 
