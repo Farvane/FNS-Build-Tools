@@ -22,8 +22,9 @@ namespace Farvane.BuildTools;
 /// Mirrors the vanilla server handlers: CommonValidators.ValidateEntityOwnership (owner of the root entity),
 /// PaintToolComponent.PaintBlock/PaintShip (IGameplayRules.CanCustomize, which refuses safe zones) and
 /// BlockPlacerNetworkStories.DeleteBlocksInVolumeImpl (IGameMode.IsCreative, IGameplayRules.CanPlaceBlocks per block
-/// box). The player is the server's local identity (IPlayerIdentityProvider.LocalIdentity), the one the in-process
-/// client acts as. Fails closed: if anything needed is missing, the action is refused.
+/// box; CanRemoveBlocks for removal). The player is the server's local identity
+/// (IPlayerIdentityProvider.LocalIdentity), the one the in-process client acts as. Fails closed: if anything needed is
+/// missing, the action is refused.
 /// </remarks>
 internal static class ServerRules
 {
@@ -38,6 +39,8 @@ internal static class ServerRules
         Customize = 4,
         /// <summary>The gameplay rules allow placing or removing blocks in the given cell boxes of the target grid.</summary>
         PlaceBlocks = 8,
+        /// <summary>The gameplay rules allow removing blocks in the given cell boxes of the target grid.</summary>
+        RemoveBlocks = 16,
     }
 
     internal const string NotOwner = "not your grid";
@@ -64,7 +67,7 @@ internal static class ServerRules
                 var context = new IGameplayRules.EntityCustomizationContext { Target = serverTarget };
                 if (!rules.CanCustomize(in context).Allowed) return NotAllowed;
             }
-            if ((need & Need.PlaceBlocks) != 0)
+            if ((need & (Need.PlaceBlocks | Need.RemoveBlocks)) != 0)
             {
                 var grid = serverTarget.Get<CubeGridComponent>();
                 var world = EntityTransformFunctions.GetWorldTransform(grid.Entity.Data);
@@ -76,7 +79,8 @@ internal static class ServerRules
                         TargetGrid = grid.Entity,
                         Area = CubeGridCoords.GridToWorldOriented(box, world),
                     };
-                    if (!rules.CanPlaceBlocks(in context).Allowed) return NotAllowed;
+                    var result = (need & Need.RemoveBlocks) != 0 ? rules.CanRemoveBlocks(in context) : rules.CanPlaceBlocks(in context);
+                    if (!result.Allowed) return NotAllowed;
                 }
             }
             return null;

@@ -305,7 +305,7 @@ internal static class MirrorPlanner
 
         public void Run<TContext>(TContext context)
         {
-            Refused = ServerRules.Check(_grid, ServerRules.Need.Creative | ServerRules.Need.Owner | ServerRules.Need.PlaceBlocks, _boxes);
+            Refused = ServerRules.Check(_grid, ServerRules.Need.Creative | ServerRules.Need.Owner | ServerRules.Need.RemoveBlocks, _boxes);
             if (Refused is null) Remove();
             Done = true;
         }
