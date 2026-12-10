@@ -31,7 +31,7 @@ internal sealed class PaintJob
             var grids = new HashSet<Entity>(ReferenceEqualityComparer.Instance);
             foreach (var (server, _) in _paints)
             {
-                if (server.TryGet<CubeBlockComponent>(default) is not { IsDestroyed: false }) continue;
+                if (!ServerRules.Exists(server) || server.TryGet<CubeBlockComponent>(default) is not { IsDestroyed: false }) continue;
                 var grid = ServerRules.Root(server);
                 if (!grids.Add(grid)) continue;
                 if (ServerRules.Check(grid, ServerRules.Need.Owner | ServerRules.Need.Customize) is { } refused)
@@ -53,7 +53,7 @@ internal sealed class PaintJob
         {
             foreach (var (server, color) in _paints)
             {
-                if (server.TryGet<CubeBlockComponent>(default) is not { IsDestroyed: false } block) continue;
+                if (!ServerRules.Exists(server) || server.TryGet<CubeBlockComponent>(default) is not { IsDestroyed: false } block) continue;
                 block.Color = color;
                 Painted++;
             }

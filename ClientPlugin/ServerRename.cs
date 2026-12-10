@@ -232,11 +232,13 @@ internal static class ServerRename
         public void Run<TContext>(TContext context)
         {
             // All or nothing: every block's grid must belong to the player before any name changes.
+            // Blocks removed since the selection are skipped here and below.
             foreach (var job in _jobs)
             {
+                if (!ServerRules.Exists(job.Server)) continue;
                 if (ServerRules.Check(job.Server, ServerRules.Need.Owner) is not { } reason) continue;
                 _refused = reason;
-                Diag.Info("Server rename refused (" + reason + "): " + job.Server.DebugName + ".");
+                Diag.Info("Server rename refused (" + reason + "): " + ServerRules.NameOf(job.Server) + ".");
                 return;
             }
             var renamed = 0;
@@ -244,16 +246,21 @@ internal static class ServerRename
             {
                 try
                 {
+                    if (!ServerRules.Exists(job.Server))
+                    {
+                        Diag.Info("Server rename skipped: a selected block was removed.");
+                        continue;
+                    }
                     var block = job.Server.TryGet<FunctionalBlockComponent>(default);
                     if (block is null)
                     {
-                        Diag.Info("Server rename skipped: " + job.Server.DebugName + " is not a functional block.");
+                        Diag.Info("Server rename skipped: " + ServerRules.NameOf(job.Server) + " is not a functional block.");
                         continue;
                     }
                     block.DisplayName = job.Escaped;
                     renamed++;
                 }
-                catch (Exception error) { Diag.Failed("Server rename of " + job.Server.DebugName, error); }
+                catch (Exception error) { Diag.Failed("Server rename of " + ServerRules.NameOf(job.Server), error); }
             }
             Diag.Info("Server renamed " + renamed + " of " + _jobs.Count + " block(s).");
         }

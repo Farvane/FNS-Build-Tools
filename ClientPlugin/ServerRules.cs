@@ -97,6 +97,23 @@ internal static class ServerRules
         (session.TryGet<IPlayerIdentityProvider>() ?? session.TryGet<IdentitiesSessionComponent>()
             ?? throw new InvalidOperationException("no player identities on this session")).LocalIdentity;
 
+    /// <summary>
+    /// False once the game has removed the entity (ground away, deleted). A held reference outlives the entity,
+    /// and TryGet, Root or DebugName on a removed one throw instead of returning null: check before reading it.
+    /// </summary>
+    internal static bool Exists(Entity entity)
+    {
+        try { return ReferenceEquals(Entity.TryGetFromDataEntity(entity.Data), entity); }
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>The entity's debug name for the log; DebugName throws once the entity is removed.</summary>
+    internal static string NameOf(Entity entity)
+    {
+        try { return entity.DebugName; }
+        catch (Exception) { return "a removed block"; }
+    }
+
     /// <summary>The top of the entity hierarchy (a block's grid), as ValidateEntityOwnership walks it.</summary>
     internal static Entity Root(Entity entity)
     {
