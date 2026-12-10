@@ -172,7 +172,8 @@ internal sealed class FreezeController : IDisposable
             ?? throw new InvalidOperationException(Feature + " needs single-player or a game you host");
         // Same rules as the static freeze, checked on the server before the brake starts.
         var (replication, replay) = ServerRename.ClientReplication(grid.Entity.GetSession(), Feature);
-        var gate = new GateJob(ServerRename.ServerEntityOf(replay, grid.Entity));
+        var gate = new ServerRules.GateJob(new[]
+            { (ServerRename.ServerEntityOf(replay, grid.Entity), ServerRules.Need.Creative | ServerRules.Need.Owner) });
         ServerRename.Post(replication, gate);
         Later(() =>
         {
@@ -334,24 +335,6 @@ internal sealed class FreezeController : IDisposable
     }
 
     /// <summary>Runs on the in-process server: checks the freeze rules only (brake fallback).</summary>
-    private sealed class GateJob
-    {
-        private readonly Entity _server;
-        private volatile bool _done;
-        private volatile string? _refused;
-
-        internal GateJob(Entity server) => _server = server;
-
-        internal bool Done => _done;
-        internal string? Refused => _refused;
-
-        public void Run<TContext>(TContext context)
-        {
-            _refused = ServerRules.Check(_server, ServerRules.Need.Creative | ServerRules.Need.Owner);
-            _done = true;
-        }
-    }
-
     // ---- Lookups ----
 
     // By simple name, so a namespace rename (the engine's is "...CubeGrids.Physicss") does not break the lookup.

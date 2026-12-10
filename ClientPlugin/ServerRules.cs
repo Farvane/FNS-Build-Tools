@@ -41,6 +41,11 @@ internal static class ServerRules
         PlaceBlocks = 8,
         /// <summary>The gameplay rules allow removing blocks in the given cell boxes of the target grid.</summary>
         RemoveBlocks = 16,
+        /// <summary>
+        /// No other player owns the target's root grid; an unowned grid passes. For grids that only move along with
+        /// the player's own (subgrids and docked grids in a Home Grid group).
+        /// </summary>
+        NotOthers = 32,
     }
 
     internal const string NotOwner = "not your grid";
@@ -60,7 +65,11 @@ internal static class ServerRules
             var identity = LocalIdentity(session);
             if ((need & Need.Creative) != 0 && !session.Get<IGameMode>().IsCreative(identity)) return NotCreative;
             var root = Root(serverTarget);
-            if ((need & Need.Owner) != 0 && !session.Get<PermissionsSessionComponent>().IsOwner(root, identity)) return NotOwner;
+            var permissions = session.Get<PermissionsSessionComponent>();
+            if ((need & Need.Owner) != 0 && !permissions.IsOwner(root, identity)) return NotOwner;
+            // The owner as PermissionsSessionComponent reads it (the closest OwnershipComponent up the hierarchy).
+            if ((need & Need.NotOthers) != 0 && root.GetClosestParentOrSelfWith<OwnershipComponent>()?.Item2?.Owner is { } owner
+                && !owner.Equals(identity)) return NotOwner;
             var rules = session.Get<IGameplayRules>();
             if ((need & Need.Customize) != 0)
             {
@@ -96,6 +105,41 @@ internal static class ServerRules
     private static IdentityId LocalIdentity(Session session) =>
         (session.TryGet<IPlayerIdentityProvider>() ?? session.TryGet<IdentitiesSessionComponent>()
             ?? throw new InvalidOperationException("no player identities on this session")).LocalIdentity;
+
+    /// <summary>
+    /// A server job that only runs <see cref="Check"/> on each target, for an action the client then makes itself
+    /// (a teleport or a stop) once the server agrees. Refused and FailedIndex name the first failure; nothing is
+    /// changed here.
+    /// </summary>
+    internal sealed class GateJob
+    {
+        private readonly IReadOnlyList<(Entity Server, Need Need)> _targets;
+        private volatile bool _done;
+        private volatile string? _refused;
+        private volatile int _failedIndex = -1;
+
+        internal GateJob(IReadOnlyList<(Entity Server, Need Need)> targets) => _targets = targets;
+
+        internal bool Done => _done;
+        internal string? Refused => _refused;
+        /// <summary>Which target failed (its index in the list), or -1.</summary>
+        internal int FailedIndex => _failedIndex;
+
+        public void Run<TContext>(TContext context)
+        {
+            try
+            {
+                for (var i = 0; i < _targets.Count; i++)
+                {
+                    if (Check(_targets[i].Server, _targets[i].Need) is not { } refused) continue;
+                    _failedIndex = i;
+                    _refused = refused;
+                    return;
+                }
+            }
+            finally { _done = true; }
+        }
+    }
 
     /// <summary>
     /// False once the game has removed the entity (ground away, deleted). A held reference outlives the entity,

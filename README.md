@@ -1,8 +1,8 @@
 # \[FNS\] GRIDWORX - Build Tools
 
-**v1.0.1.** The tools that change a grid now follow the game's rules (see
-[Survival and hosted games](#survival-and-hosted-games)); validated on SE2
-4.1.1.90. v1.0.0 was the first PluginHub release (the feature set of v0.14.0).
+**v1.0.2.** The tools that change or move a grid follow the game's rules (see
+[Survival and hosted games](#survival-and-hosted-games)); v1.0.2 adds Home
+Grid, Return and the axis views to them. Validated on SE2 4.1.1.90. v1.0.0 was the first PluginHub release (the feature set of v0.14.0).
 Symmetry to CoG and Home Grid are verified in-game
 (single-player). An optional Pulsar Modern client
 plugin for Space Engineers 2 with precision construction helpers.
@@ -22,10 +22,11 @@ calls. Windows is the release test platform; multiplayer is not yet validated.
 
 ### Survival and hosted games
 
-Four tools change a grid on the game's in-process server (single-player, or a
-game you host): fix asymmetry, repaint, rename and freeze. Each one makes the
-same checks the game makes for the matching vanilla action, before anything
-changes, and refuses with the reason if one fails:
+These tools change or move a grid through the game's in-process server, so they
+work only in single-player or a game you host: fix asymmetry, repaint, rename,
+freeze, Home Grid (and Return) and the axis views. Each one checks the game's
+rules on that server before anything changes or moves, and refuses with the
+reason if one fails:
 
 | Tool | Allowed when |
 |---|---|
@@ -33,6 +34,13 @@ changes, and refuses with the reason if one fails:
 | Repaint, snap to palette (and undo) | Your own grid, and painting allowed there (not in a safe zone); works in survival |
 | Rename | Your own grid; works in survival |
 | Freeze | Creative mode and your own grid |
+| Home Grid and Return | Creative mode and your own grid; grids attached to it by rotors, pistons, hinges or connectors must not be another player's (unowned ones move along) |
+| Axis views and Back from view | Creative mode |
+
+Home Grid, Return and the views move things with the game's admin teleport.
+The game's own check on that teleport lets any client use it, so Build Tools
+makes the checks above itself, and refuses these moves as a client on someone
+else's server, where it cannot check them.
 
 In survival, fix asymmetry does not run: it would place finished blocks with no
 components. Freeze is creative only because the game has no player action that
@@ -109,8 +117,10 @@ Open the Build Tools screen (`Ctrl+Alt+I`) while looking at a grid:
 - **Axis views:** Front, Back, Left, Right, Top or Bottom moves you to look at
   the grid's center from that side, square to its axes, far enough away to
   frame it. This is for reference shots in the Design Range. **Back from
-  view** returns you to where you were before the first view. It uses the
-  admin teleport, like Home Grid, and works best in zero gravity.
+  view** returns you to where you were before the first view. Like Home Grid,
+  it needs creative mode in single-player or a game you host (see
+  [Survival and hosted games](#survival-and-hosted-games)), and works best in
+  zero gravity.
 - **Thrust balance:** for each thrust direction it lists rated thrust and how
   far the center of thrust sits off the center of mass, plus the torque that
   causes. Under 5 cm reads "balanced". It covers this grid only (not
@@ -463,15 +473,18 @@ an enclosed room". The planes go at the center of the room's bounding box.
 **Moving grids.** If the grid or you are moving, Home first stops the whole
 group, waits up to 3 s for everything to read still, and then moves it. Home
 also stops the group again afterwards, so everything arrives at rest. Stopping
-uses the game's in-process server, so it works in single-player and when you
-host. As a client on a remote server, Home still refuses a moving grid.
+uses the game's in-process server, like the rest of Home Grid.
 
 **Clearance.** Home refuses if another grid's bounds (plus 0.5 m) would overlap
 where the group lands, and names the grid in the way. To turn the check off,
 set `"HomeClearanceCheck": false` in `settings.json`.
 
-Home Grid uses the game's admin teleport, which is checked on the server.
-Single-player works. On a server you need admin rights. 
+**Rules.** Home Grid and Return need creative mode and your own grid, in
+single-player or a game you host; see
+[Survival and hosted games](#survival-and-hosted-games). A grid docked or
+attached to yours that belongs to another player refuses the whole move, and
+the message names it. As a client on someone else's server, Home Grid and
+Return refuse.
 
 ## Freeze grid (v0.10)
 
@@ -591,8 +604,10 @@ through a cell center. Both are exact. SE2 grid cells are 0.25 m.
 - [ ] Freeze refuses on a station or a voxel-anchored grid, and Unfreeze never touches one.
 - [ ] Freeze, save, reload: the grid loads dynamic and at rest (confirms the freeze is session-only).
 - [ ] Build Tools loads on a game build other than 4.1.1.90; the header shows "validated on 4.1.1.90".
-- [ ] Survival: Apply fix, Undo fix and Freeze refuse with "creative mode only"; Repaint and Rename work on your own grid.
-- [ ] Another player's grid (or an unowned grid): every tool that changes a grid refuses with "not your grid" and changes nothing.
+- [ ] Survival: Apply fix, Undo fix, Freeze, Home Grid, Return and the views refuse with "creative mode only"; Repaint and Rename work on your own grid.
+- [ ] Another player's grid (or an unowned grid): every tool that changes or moves a grid refuses with "not your grid" and changes nothing.
+- [ ] Home Grid with a rotor subgrid and a ship docked by connector, all yours: everything moves together.
+- [ ] As a client on someone else's server: Home Grid, Return and the views refuse and nothing moves.
 - [ ] Linux (Proton): the plugin appears in Pulsar, loads, and the hotkeys work.
 - [ ] Not tested yet: a dedicated server or a multiplayer client.
 

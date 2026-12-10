@@ -26,10 +26,14 @@ namespace Farvane.BuildTools;
 /// and connectors (the Terminal connection group) and the local character keep
 /// their pose relative to it. Stages:
 ///   1. gather the group and check that the destination is clear of other grids;
-///   2. if the grid or player is moving, stop the group (IGameServer.StopEntityMovement,
-///      server-side and admin-checked, in-process servers only) and wait until still;
-///   3. teleport each entity (EntityAdmin.TeleportEntity, server-side, admin-checked);
-///   4. stop the group again so it arrives at rest.
+///   2. ask the in-process server whether the game's rules allow it (<see cref="Gate"/>): creative mode
+///      and the player's own grid, for every grid that will move;
+///   3. if the grid or player is moving, stop the group (IGameServer.StopEntityMovement) and wait until still;
+///   4. teleport each entity (EntityAdmin.TeleportEntity);
+///   5. stop the group again so it arrives at rest.
+/// The game's own check on that teleport ([Server("ValidateAdminAccess")]) accepts every client: in 4.1.1.90
+/// CoreValidators.HasAdminAccess returns true. So the plugin makes the check itself, and only where it can:
+/// on a remote server nothing can be checked on the server, and Home, Return and the views refuse there.
 /// The previous pose is kept for Return.
 /// No C# async here: Game2.Client defines its own AsyncVoidMethodBuilder and
 /// NetworkStory.Task is the game's task type, so progress is polled on the UI thread. Every
@@ -45,6 +49,7 @@ internal sealed class HomeController
     private const double ClearanceMargin = 0.5; // m
     private static readonly TimeSpan ServerTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan GateTimeout = TimeSpan.FromSeconds(3);
 
     private static readonly AccessTools.FieldRef<GridIdSessionComponent, Dictionary<Entity, int>> GridIds =
         Reflect.FieldRef<GridIdSessionComponent, Dictionary<Entity, int>>("_gridIds");
@@ -68,7 +73,12 @@ internal sealed class HomeController
         // Plan once up front: validates conventions and clearance before anything is touched.
         var plan = Plan(group, useCenterOfMass);
         if (ClearanceCheck) CheckClearance(group, plan);
+        Gate(GroupRules(group.Grids), "Home Grid", report, () => HomeAllowed(group, useCenterOfMass, report),
+            index => GridName(group.Grids[index]));
+    }
 
+    private void HomeAllowed(Group group, bool useCenterOfMass, Action<string> report)
+    {
         var moving = IsMoving(group.Main) || (group.Character is not null && IsMoving(group.Character));
         var server = group.Grid.TryGetSession<IGameServer>();
         if (!moving)
@@ -145,12 +155,16 @@ internal sealed class HomeController
         var world = new WorldTransform(pose.Position, Quaternion.Normalize(pose.Orientation));
         var current = EntityTransformFunctions.GetWorldTransform(character.Data);
         var server = grid.TryGetSession<IGameServer>();
-        _viewReturn ??= new Saved(new WeakReference<Entity>(character), current);
-        Send(new[] { (character, world) }, report, () =>
+        // Moving the player anywhere is free travel: creative mode only.
+        Gate(new[] { (grid.Entity, ServerRules.Need.Creative) }, "Views", report, () =>
         {
-            server?.StopEntityMovement(character);
-            return string.Format(CultureInfo.InvariantCulture, "{0} view, {1:0} m from the grid's center. \"Back from view\" returns you",
-                ViewNames[side], distance);
+            _viewReturn ??= new Saved(new WeakReference<Entity>(character), current);
+            Send(new[] { (character, world) }, report, () =>
+            {
+                server?.StopEntityMovement(character);
+                return string.Format(CultureInfo.InvariantCulture, "{0} view, {1:0} m from the grid's center. \"Back from view\" returns you",
+                    ViewNames[side], distance);
+            });
         });
     }
 
@@ -159,11 +173,12 @@ internal sealed class HomeController
         if (_busy) throw new InvalidOperationException("A move is already in progress");
         if (_viewReturn is not { } saved || !saved.Entity.TryGetTarget(out var character))
             throw new InvalidOperationException("No view to return from");
-        Send(new[] { (character, saved.Transform) }, report, () =>
-        {
-            _viewReturn = null;
-            return "Back where you were before the views";
-        });
+        Gate(new[] { (character, ServerRules.Need.Creative) }, "Back from view", report, () =>
+            Send(new[] { (character, saved.Transform) }, report, () =>
+            {
+                _viewReturn = null;
+                return "Back where you were before the views";
+            }));
     }
 
     public void Return(Action<string> report)
@@ -173,12 +188,73 @@ internal sealed class HomeController
         var moves = new List<(Entity, WorldTransform)>();
         foreach (var saved in _undo)
             if (saved.Entity.TryGetTarget(out var entity)) moves.Add((entity, saved.Transform));
-        if (moves.Count == 0) throw new InvalidOperationException("The homed grid no longer exists");
-        Send(moves, report, () =>
+        var grids = moves.Select(m => m.Item1).Where(e => CubeGrid(e) is not null).ToList();
+        if (grids.Count == 0) throw new InvalidOperationException("The homed grid no longer exists");
+        // Same rules as Home: the grids may have changed hands, or the game left creative mode, since.
+        Gate(GroupRules(grids), "Return grid", report, () =>
+            Send(moves, report, () =>
+            {
+                _undo = null;
+                return "Returned " + moves.Count + " entit" + (moves.Count == 1 ? "y" : "ies") + " to where they were";
+            }), index => GridName(grids[index]));
+    }
+
+    /// <summary>
+    /// Creative mode for every move. The main grid (first) must be the player's; grids that only come along with it
+    /// (subgrids, docked grids) must not be another player's, so an unowned rotor top or derelict still moves.
+    /// </summary>
+    private static (Entity, ServerRules.Need)[] GroupRules(IReadOnlyList<Entity> grids) =>
+        grids.Select((grid, index) => (grid, ServerRules.Need.Creative |
+            (index == 0 ? ServerRules.Need.Owner : ServerRules.Need.NotOthers))).ToArray();
+
+    private static string GridName(Entity entity) => CubeGrid(entity) is { } grid ? Name(grid) : "a grid";
+
+    /// <summary>
+    /// Asks the in-process server whether the game's rules allow the move (each target's Need), then runs <paramref name="proceed"/> on the UI thread; nothing stops or moves before that. Throws
+    /// InvalidOperationException as a client of a remote server, where no server-side check is possible.
+    /// </summary>
+    private void Gate(IReadOnlyList<(Entity Client, ServerRules.Need Need)> targets, string action, Action<string> report, Action proceed,
+        Func<int, string>? describe = null)
+    {
+        var (replication, replay) = ServerRename.ClientReplication(targets[0].Client.GetSession(), action);
+        var job = new ServerRules.GateJob(targets.Select(t => (ServerRename.ServerEntityOf(replay, t.Client), t.Need)).ToList());
+        ServerRename.Post(replication, job);
+        _busy = true;
+        var started = DateTime.UtcNow;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        timer.Tick += (_, _) =>
         {
-            _undo = null;
-            return "Returned " + moves.Count + " entit" + (moves.Count == 1 ? "y" : "ies") + " to where they were";
-        });
+            if (!job.Done && DateTime.UtcNow - started < GateTimeout) return;
+            timer.Stop();
+            _busy = false;
+            if (!job.Done)
+            {
+                report(action + ": the server has not answered. Nothing was moved");
+                return;
+            }
+            if (job.Refused is { } refused)
+            {
+                // Name the grid only when it matters: which grid in the group is not the player's.
+                var which = describe is not null && job.FailedIndex >= 0 && refused == ServerRules.NotOwner
+                    ? " (" + describe(job.FailedIndex) + ")" : "";
+                report(action + " refused: " + refused + which + ". Nothing was moved");
+                return;
+            }
+            try
+            {
+                proceed();
+            }
+            catch (InvalidOperationException error)
+            {
+                report(error.Message);
+            }
+            catch (Exception error)
+            {
+                Log.Default.WriteLine("[FNS Build Tools] " + action + " failed: " + error);
+                report(action + " failed (" + error.GetType().Name + "). Check the SE2 log");
+            }
+        };
+        timer.Start();
     }
 
     private Group Gather()
@@ -324,7 +400,7 @@ internal sealed class HomeController
     private void Send(IEnumerable<(Entity Entity, WorldTransform Transform)> moves, Action<string> report, Func<string> onSuccess)
     {
         // Issue every request in the same frame, in order, so the group stays together;
-        // then poll the server's verdicts (for example a missing admin permission).
+        // then poll the server's verdicts.
         var stories = moves.Select(m => EntityAdmin.TeleportEntity(m.Entity, m.Transform)).ToList();
         _busy = true;
         var started = DateTime.UtcNow;
@@ -351,8 +427,7 @@ internal sealed class HomeController
                     else
                     {
                         Log.Default.WriteLine("[FNS Build Tools] Move rejected: " + failure.SourceException);
-                        message = "The server rejected the move (" + failure.SourceException.GetType().Name +
-                            "). Home Grid needs admin rights; it works in single-player";
+                        message = "The server rejected the move (" + failure.SourceException.GetType().Name + "). Check the SE2 log";
                     }
                 }
             }
