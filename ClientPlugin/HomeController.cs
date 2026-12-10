@@ -3,9 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Avalonia.Threading;
-using HarmonyLib;
 using Keen.Game2.Simulation.GameSystems.AdminTools;
-using Keen.Game2.Simulation.GameSystems.GridId;
 using Keen.Game2.Simulation.Replication;
 using Keen.Game2.Simulation.WorldObjects.CubeGrids;
 using Keen.VRage.Core;
@@ -50,9 +48,6 @@ internal sealed class HomeController
     private static readonly TimeSpan ServerTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan GateTimeout = TimeSpan.FromSeconds(3);
-
-    private static readonly AccessTools.FieldRef<GridIdSessionComponent, Dictionary<Entity, int>> GridIds =
-        Reflect.FieldRef<GridIdSessionComponent, Dictionary<Entity, int>>("_gridIds");
 
     private readonly SymmetryController _context;
     private List<Saved>? _undo;
@@ -332,17 +327,24 @@ internal sealed class HomeController
     /// <summary>Refuses if another grid's bounds overlap where the group's grids will land.</summary>
     private static void CheckClearance(Group group, IReadOnlyList<Move> plan)
     {
-        var registry = group.Grid.TryGetSession<GridIdSessionComponent>();
-        if (registry is null || Reflect.IsMissing<GridIdSessionComponent>("_gridIds"))
+        // Every grid the session knows (single-player or host: all of them). Until v1.0.2 this read the private
+        // GridIdSessionComponent registry, which 4.1.x no longer puts on the client session, so the check was skipped.
+        List<Entity> others;
+        try
         {
-            Log.Default.WriteLine("[FNS Build Tools] Clearance check skipped: grid registry unavailable");
-            return;
+            others = group.Grid.Entity.GetSession().GetEntitiesOfType<CubeGridComponent>().ToList();
+        }
+        catch (Exception error)
+        {
+            Log.Default.WriteLine("[FNS Build Tools] Clearance check unavailable: " + error);
+            throw new InvalidOperationException("Could not check the origin for other grids (" + error.GetType().Name +
+                "). Nothing was moved. Set HomeClearanceCheck to false in settings.json to home without the check");
         }
         var destinations = new List<BoundingBoxD>();
         foreach (var move in plan)
             if (CubeGrid(move.Entity) is { } grid) destinations.Add(WorldBox(grid, move.New));
         var blocking = new List<string>();
-        foreach (var other in GridIds(registry).Keys.ToList())
+        foreach (var other in others)
         {
             if (other is null || group.Grids.Contains(other) || CubeGrid(other) is not { GridClosing: false } grid) continue;
             if (grid.CubeBlockStorage.CubeBlockCount == 0) continue;

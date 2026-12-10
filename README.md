@@ -476,8 +476,10 @@ also stops the group again afterwards, so everything arrives at rest. Stopping
 uses the game's in-process server, like the rest of Home Grid.
 
 **Clearance.** Home refuses if another grid's bounds (plus 0.5 m) would overlap
-where the group lands, and names the grid in the way. To turn the check off,
-set `"HomeClearanceCheck": false` in `settings.json`.
+where the group lands, and names the grid in the way. If it cannot list the
+other grids, Home refuses rather than move without checking. To turn the check
+off, set `"HomeClearanceCheck": false` in `settings.json`. (v1.0.1 and earlier
+skipped the check on SE2 4.1.x without saying so; v1.0.2 fixes that.)
 
 **Rules.** Home Grid and Return need creative mode and your own grid, in
 single-player or a game you host; see
