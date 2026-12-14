@@ -1,6 +1,6 @@
 {
   "format": "FNS-VRAGE3-source-snapshot-v1",
-  "status": "in development (mod-v1.0.0 branch); self-test 21/21 in SE2 4.1.1.97; not uploaded",
+  "status": "Workshop item 3856152913 (Private), v1.0.0 uploaded 2026-12-14 with workshop_publish; self-test 21/21 in SE2 4.1.1.97",
   "source_archive": "source-assets.zip",
   "excluded": [],
   "files": {
@@ -25,8 +25,13 @@
       "location": "snapshot"
     },
     "FNS Build Tools.vrgproj": {
-      "bytes": 996,
-      "sha256": "7f23c049b6bbe238db6b8e8c283257ab2bfd6f3a42b2afdcda3feffa61a62911",
+      "bytes": 1094,
+      "sha256": "c014d67ae23cdb74098773eb5e7c1f6d467a9054e3f0efcb3ce67772e279da64",
+      "location": "snapshot"
+    },
+    "FNSWorkshop.ledger.json": {
+      "bytes": 4608,
+      "sha256": "9e9b034e358d33863870a7af3ad3e5a00cb17511cc524c353e1e27b477a5a720",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BtGame.cs": {

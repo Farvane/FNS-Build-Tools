@@ -1,89 +1,510 @@
 {
-  "title": "BUILD TOOLS",
-  "modhub": "FNS Build Tools",
-  "workshop": "FNS Build Tools",
-  "about": "The scripted vanilla mod has no blocks: one block from each FNS mod along a bulkhead (as the Paint Gun Color Picker recipe), Hull White with an FNS Blue (#3584C4, scaled to the same paint brightness as the Paint Gun recipe's orange) on the seat and the wall behind the emblem. Badge REQUIRES -LOADSCRIPTS (owner wording for script-only mods, 2026-12-13).",
-  "placements": [
-    {
-      "blend": "FNS-Command-Stations/blender/generated/FNSCmdBayFrame.blend",
-      "loc": [
-        -3.75,
-        -0.9,
-        0
-      ],
-      "anchor": "origin"
-    },
-    {
-      "blend": "FNS-Command-Stations/blender/generated/FNSCmdBaySeat.blend",
-      "loc": [
-        -3.75,
-        -0.9,
-        0
-      ],
-      "anchor": "origin",
-      "paint": [
-        0.06,
-        0.39,
-        0.94
-      ]
-    },
-    {
-      "blend": "FNS-Decor-Pack/blender/FNSDecorEmblemLarge.blend",
-      "loc": [
-        -1.375,
-        0,
-        0
-      ],
-      "anchor": "origin"
-    },
-    {
-      "blend": "FNS-Bulwark/blender/FNSBulwarkViewportSide.blend",
-      "loc": [
-        2.25,
-        0.25,
-        0
-      ]
-    }
-  ],
-  "backdrops": [
-    {
-      "size": [
-        2.5,
-        2.5
-      ],
-      "loc": [
-        -1.375,
-        0.125,
-        0
-      ],
-      "material": "PaintedMetalColorable",
-      "paint": [
-        0.06,
-        0.39,
-        0.94
-      ]
-    }
-  ],
-  "atlas_dirs": [
-    "FNS-Decor-Pack/decals",
-    "FNS-Bulwark/decals",
-    "FNS-Bulwark-Passages/textures/fnstrims01"
-  ],
-  "paint": [
-    0.888,
-    0.871,
-    0.838
-  ],
-  "camera": {
-    "yaw": -26,
-    "pitch": 5,
-    "distance": 2.0
+ "title": "BUILD TOOLS",
+ "modhub": "FNS Build Tools",
+ "workshop": "FNS Build Tools",
+ "about": "What the mod does, drawn in the mod's own overlay colours (MeasureTool.cs): measure mark A (green #42B77B) and mark B (blue #3584C4) as cell boxes round two Command Bay stations (FNS Blue seats, the mod's accent), the tape between them, the orange (#E96512) clearance across the gap and a white symmetry plane between them. Lines are backdrop strips with glow materials. Badge REQUIRES -LOADSCRIPTS.",
+ "placements": [
+  {
+   "blend": "FNS-Command-Stations/blender/generated/FNSCmdBayFrame.blend",
+   "loc": [
+    -1.75,
+    0,
+    0
+   ],
+   "rot": 0,
+   "anchor": "origin"
   },
-  "room": {
-    "origin": [
-      -5.0,
-      1.3
-    ]
+  {
+   "blend": "FNS-Command-Stations/blender/generated/FNSCmdBaySeat.blend",
+   "loc": [
+    -1.75,
+    0,
+    0
+   ],
+   "rot": 0,
+   "anchor": "origin",
+   "paint": [
+    0.06,
+    0.39,
+    0.94
+   ]
   },
-  "badge": "REQUIRES -LOADSCRIPTS"
+  {
+   "blend": "FNS-Command-Stations/blender/generated/FNSCmdBayFrame.blend",
+   "loc": [
+    1.75,
+    0,
+    0
+   ],
+   "rot": 0,
+   "anchor": "origin"
+  },
+  {
+   "blend": "FNS-Command-Stations/blender/generated/FNSCmdBaySeat.blend",
+   "loc": [
+    1.75,
+    0,
+    0
+   ],
+   "rot": 0,
+   "anchor": "origin",
+   "paint": [
+    0.06,
+    0.39,
+    0.94
+   ]
+  },
+  {
+   "blend": "FNS-Bulwark/blender/FNSBulwarkViewportSide.blend",
+   "loc": [
+    0,
+    1.75,
+    0
+   ]
+  }
+ ],
+ "backdrops": [
+  {
+   "size": [
+    3.9000000000000004,
+    0.03
+   ],
+   "loc": [
+    0.0,
+    -0.2500000000000001,
+    -0.015
+   ],
+   "rot": 90,
+   "material": "FNSOverlayWhite"
+  },
+  {
+   "size": [
+    3.9000000000000004,
+    0.03
+   ],
+   "loc": [
+    0.0,
+    -0.2500000000000001,
+    2.835
+   ],
+   "rot": 90,
+   "material": "FNSOverlayWhite"
+  },
+  {
+   "size": [
+    0.03,
+    2.85
+   ],
+   "loc": [
+    0.0,
+    -2.2,
+    0.0
+   ],
+   "material": "FNSOverlayWhite"
+  },
+  {
+   "size": [
+    0.03,
+    2.85
+   ],
+   "loc": [
+    0.0,
+    1.7,
+    0.0
+   ],
+   "material": "FNSOverlayWhite"
+  },
+  {
+   "size": [
+    2.4000000000000004,
+    0.035
+   ],
+   "loc": [
+    -1.75,
+    -1.15,
+    -0.0175
+   ],
+   "material": "FNSMarkA"
+  },
+  {
+   "size": [
+    2.4000000000000004,
+    0.035
+   ],
+   "loc": [
+    -1.75,
+    -1.15,
+    2.5825
+   ],
+   "material": "FNSMarkA"
+  },
+  {
+   "size": [
+    2.4000000000000004,
+    0.035
+   ],
+   "loc": [
+    -1.75,
+    1.05,
+    -0.0175
+   ],
+   "material": "FNSMarkA"
+  },
+  {
+   "size": [
+    2.4000000000000004,
+    0.035
+   ],
+   "loc": [
+    -1.75,
+    1.05,
+    2.5825
+   ],
+   "material": "FNSMarkA"
+  },
+  {
+   "size": [
+    2.2,
+    0.035
+   ],
+   "loc": [
+    -2.95,
+    -0.04999999999999993,
+    -0.0175
+   ],
+   "rot": 90,
+   "material": "FNSMarkA"
+  },
+  {
+   "size": [
+    2.2,
+    0.035
+   ],
+   "loc": [
+    -2.95,
+    -0.04999999999999993,
+    2.5825
+   ],
+   "rot": 90,
+   "material": "FNSMarkA"
+  },
+  {
+   "size": [
+    0.035,
+    2.6
+   ],
+   "loc": [
+    -2.95,
+    -1.15,
+    0.0
+   ],
+   "material": "FNSMarkA"
+  },
+  {
+   "size": [
+    0.035,
+    2.6
+   ],
+   "loc": [
+    -2.95,
+    1.05,
+    0.0
+   ],
+   "material": "FNSMarkA"
+  },
+  {
+   "size": [
+    2.2,
+    0.035
+   ],
+   "loc": [
+    -0.55,
+    -0.04999999999999993,
+    -0.0175
+   ],
+   "rot": 90,
+   "material": "FNSMarkA"
+  },
+  {
+   "size": [
+    2.2,
+    0.035
+   ],
+   "loc": [
+    -0.55,
+    -0.04999999999999993,
+    2.5825
+   ],
+   "rot": 90,
+   "material": "FNSMarkA"
+  },
+  {
+   "size": [
+    0.035,
+    2.6
+   ],
+   "loc": [
+    -0.55,
+    -1.15,
+    0.0
+   ],
+   "material": "FNSMarkA"
+  },
+  {
+   "size": [
+    0.035,
+    2.6
+   ],
+   "loc": [
+    -0.55,
+    1.05,
+    0.0
+   ],
+   "material": "FNSMarkA"
+  },
+  {
+   "size": [
+    2.4000000000000004,
+    0.035
+   ],
+   "loc": [
+    1.75,
+    -1.15,
+    -0.0175
+   ],
+   "material": "FNSMarkB"
+  },
+  {
+   "size": [
+    2.4000000000000004,
+    0.035
+   ],
+   "loc": [
+    1.75,
+    -1.15,
+    2.5825
+   ],
+   "material": "FNSMarkB"
+  },
+  {
+   "size": [
+    2.4000000000000004,
+    0.035
+   ],
+   "loc": [
+    1.75,
+    1.05,
+    -0.0175
+   ],
+   "material": "FNSMarkB"
+  },
+  {
+   "size": [
+    2.4000000000000004,
+    0.035
+   ],
+   "loc": [
+    1.75,
+    1.05,
+    2.5825
+   ],
+   "material": "FNSMarkB"
+  },
+  {
+   "size": [
+    2.2,
+    0.035
+   ],
+   "loc": [
+    0.55,
+    -0.04999999999999993,
+    -0.0175
+   ],
+   "rot": 90,
+   "material": "FNSMarkB"
+  },
+  {
+   "size": [
+    2.2,
+    0.035
+   ],
+   "loc": [
+    0.55,
+    -0.04999999999999993,
+    2.5825
+   ],
+   "rot": 90,
+   "material": "FNSMarkB"
+  },
+  {
+   "size": [
+    0.035,
+    2.6
+   ],
+   "loc": [
+    0.55,
+    -1.15,
+    0.0
+   ],
+   "material": "FNSMarkB"
+  },
+  {
+   "size": [
+    0.035,
+    2.6
+   ],
+   "loc": [
+    0.55,
+    1.05,
+    0.0
+   ],
+   "material": "FNSMarkB"
+  },
+  {
+   "size": [
+    2.2,
+    0.035
+   ],
+   "loc": [
+    2.95,
+    -0.04999999999999993,
+    -0.0175
+   ],
+   "rot": 90,
+   "material": "FNSMarkB"
+  },
+  {
+   "size": [
+    2.2,
+    0.035
+   ],
+   "loc": [
+    2.95,
+    -0.04999999999999993,
+    2.5825
+   ],
+   "rot": 90,
+   "material": "FNSMarkB"
+  },
+  {
+   "size": [
+    0.035,
+    2.6
+   ],
+   "loc": [
+    2.95,
+    -1.15,
+    0.0
+   ],
+   "material": "FNSMarkB"
+  },
+  {
+   "size": [
+    0.035,
+    2.6
+   ],
+   "loc": [
+    2.95,
+    1.05,
+    0.0
+   ],
+   "material": "FNSMarkB"
+  },
+  {
+   "size": [
+    3.5,
+    0.04
+   ],
+   "loc": [
+    0.0,
+    -1.15,
+    1.28
+   ],
+   "material": "FNSMarkA"
+  },
+  {
+   "size": [
+    1.1,
+    0.04
+   ],
+   "loc": [
+    0.0,
+    -1.7,
+    0.009999999999999998
+   ],
+   "material": "FNSClear"
+  },
+  {
+   "size": [
+    0.04,
+    0.35
+   ],
+   "loc": [
+    -0.55,
+    -1.7,
+    0.0
+   ],
+   "material": "FNSClear"
+  },
+  {
+   "size": [
+    0.04,
+    0.35
+   ],
+   "loc": [
+    0.55,
+    -1.7,
+    0.0
+   ],
+   "material": "FNSClear"
+  }
+ ],
+ "glow": {
+  "FNSMarkA": [
+   0.054,
+   0.473,
+   0.198,
+   3.5
+  ],
+  "FNSMarkB": [
+   0.036,
+   0.231,
+   0.552,
+   5.0
+  ],
+  "FNSClear": [
+   0.815,
+   0.129,
+   0.006,
+   10.0
+  ],
+  "FNSOverlayWhite": [
+   0.9,
+   0.92,
+   1.0,
+   5.0
+  ]
+ },
+ "atlas_dirs": [
+  "FNS-Decor-Pack/decals",
+  "FNS-Bulwark/decals",
+  "FNS-Bulwark-Passages/textures/fnstrims01"
+ ],
+ "paint": [
+  0.888,
+  0.871,
+  0.838
+ ],
+ "camera": {
+  "yaw": -22,
+  "pitch": 14,
+  "distance": 2.0
+ },
+ "room": {
+  "origin": [
+   -6.0,
+   4.0
+  ]
+ },
+ "badge": "REQUIRES -LOADSCRIPTS"
 }
