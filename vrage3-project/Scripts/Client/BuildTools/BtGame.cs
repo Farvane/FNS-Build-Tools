@@ -72,28 +72,44 @@ internal sealed class GridRef
     /// <summary>Change counter of the block storage (blocks placed or removed).</summary>
     public int Version => Rf.TryGetValue(Storage, "Version") is int v ? v : 0;
 
-    /// <summary>Every CubeBlockComponent of the grid.</summary>
+    /// <summary>
+    /// Every CubeBlockComponent of the grid. ICubeBlockStorage.GetAllCubeBlocks returns a Span (a ref struct reflection
+    /// cannot invoke), so this goes through CubeGridComponent.VisitAllBlocksWithComponent&lt;CubeBlockComponent&gt;(Action, false).
+    /// </summary>
     public List<object> Blocks()
     {
         var list = new List<object>();
-        if (Rf.Call(Storage, "GetAllCubeBlocks") is IEnumerable all)
-            foreach (object? block in all)
-                if (block != null)
-                    list.Add(block);
-
+        BtGame.VisitBlocks(Grid, BtGame.TypeBlock, list);
         return list;
     }
 
-    /// <summary>True when the cell holds no block.</summary>
+    /// <summary>True when the cell holds no block (ICubeBlockStorage.IsPositionEmpty, else TryGetCubeBlock == null).</summary>
     public Func<int, int, int, bool> EmptyTest()
     {
         object storage = Storage;
-        MethodInfo method = BtGame.Method(storage.GetType(), "IsPositionEmpty", typeof(Vector3I));
         var args = new object[1];
+        MethodInfo? empty = null;
+        foreach (Type iface in storage.GetType().GetInterfaces())
+        {
+            MethodInfo? m = iface.GetMethod("IsPositionEmpty", new[] { typeof(Vector3I) });
+            if (m != null)
+                empty = m;
+        }
+
+        if (empty != null)
+        {
+            return (x, y, z) =>
+            {
+                args[0] = new Vector3I(x, y, z);
+                return empty.Invoke(storage, args) is true;
+            };
+        }
+
+        MethodInfo tryGet = BtGame.Method(storage.GetType(), "TryGetCubeBlock", typeof(Vector3I));
         return (x, y, z) =>
         {
             args[0] = new Vector3I(x, y, z);
-            return method.Invoke(storage, args) is true;
+            return tryGet.Invoke(storage, args) == null;
         };
     }
 
@@ -139,13 +155,17 @@ internal sealed class GridRef
     public List<GridRef> Ship()
     {
         var list = new List<GridRef>();
-        if (Rf.Call(Grid, "GetAllGridsInShip") is IEnumerable grids)
-            foreach (object? g in grids)
-                if (g != null)
-                    list.Add(new GridRef(g));
+        if (Rf.Call(Grid, "GetAllGridsInShip") is IEnumerable entities)
+        {
+            foreach (object? e in entities)
+            {
+                if (e is Entity entity && Rf.Component(entity, BtGame.TypeGrid) is { } grid)
+                    list.Add(ReferenceEquals(grid, Grid) ? this : new GridRef(grid));
+            }
+        }
 
-        if (list.Count == 0)
-            list.Add(this);
+        if (!list.Contains(this))
+            list.Insert(0, this);
 
         return list;
     }
@@ -386,6 +406,54 @@ internal static class BtGame
 
     public static CellBox ToCellBox(BoundingBoxI box) => new CellBox(box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z);
 
+    /// <summary>Adds every block of <paramref name="grid"/> that has a component of <paramref name="component"/> (the component).</summary>
+    public static void VisitBlocks(object grid, Type component, List<object> into)
+    {
+        string key = "Visit:" + component.FullName;
+        if (!Methods.TryGetValue(key, out MethodInfo? visit))
+        {
+            MethodInfo? open = null;
+            foreach (MethodInfo m in grid.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public))
+                if (m.Name == "VisitAllBlocksWithComponent" && m.IsGenericMethodDefinition && m.GetGenericArguments().Length == 1)
+                    open = m;
+
+            visit = (open ?? throw new MissingMemberException(grid.GetType().Name, "VisitAllBlocksWithComponent<T>(Action<T>, bool)")).MakeGenericMethod(component);
+            Methods[key] = visit;
+        }
+
+        var collector = new Collector(into);
+        Delegate action = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(component), collector,
+            typeof(Collector).GetMethod(nameof(Collector.Add))!);
+        visit.Invoke(grid, new object[] { action, false });
+    }
+
+    /// <summary>
+    /// Session.TryGet&lt;T&gt;() (GameEntityExtensions) for a runtime type: finds session components and services by
+    /// interface too (IGameMode, IPlayerIdentityProvider, IGameServer), which SessionComponents.TryGet cannot.
+    /// </summary>
+    public static object? SessionTryGet(Session? session, Type type)
+    {
+        if (session == null)
+            return null;
+
+        string key = "SessionTryGet:" + type.FullName;
+        if (!Methods.TryGetValue(key, out MethodInfo? method))
+        {
+            MethodInfo? open = null;
+            foreach (MethodInfo m in typeof(Keen.VRage.Core.Game.Components.GameEntityExtensions).GetMethods(BindingFlags.Public | BindingFlags.Static))
+            {
+                ParameterInfo[] ps = m.GetParameters();
+                if (m.Name == "TryGet" && m.IsGenericMethodDefinition && ps.Length == 1 && ps[0].ParameterType == typeof(Session))
+                    open = m;
+            }
+
+            method = (open ?? throw new MissingMemberException("GameEntityExtensions", "TryGet<T>(Session)")).MakeGenericMethod(type);
+            Methods[key] = method;
+        }
+
+        return method.Invoke(null, new object[] { session });
+    }
+
     /// <summary>The cube block component of a block entity, or null.</summary>
     public static object? BlockOf(Entity? entity) => Rf.Component(entity, TypeBlock);
 
@@ -441,5 +509,19 @@ internal static class BtGame
         }
 
         throw new MissingMemberException(type.Name, name + "(" + parameters.Length + " parameters)");
+    }
+}
+
+/// <summary>Collects visited components (bound to Action&lt;T&gt; by delegate contravariance).</summary>
+internal sealed class Collector
+{
+    private readonly List<object> _into;
+
+    public Collector(List<object> into) => _into = into;
+
+    public void Add(object item)
+    {
+        if (item != null)
+            _into.Add(item);
     }
 }

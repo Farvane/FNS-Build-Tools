@@ -1,6 +1,6 @@
 {
   "format": "FNS-VRAGE3-source-snapshot-v1",
-  "status": "in development (mod-v1.0.0 branch); not uploaded",
+  "status": "in development (mod-v1.0.0 branch); self-test 21/21 in SE2 4.1.1.97; not uploaded",
   "source_archive": "source-assets.zip",
   "excluded": [],
   "files": {
@@ -30,8 +30,8 @@
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BtGame.cs": {
-      "bytes": 19103,
-      "sha256": "5f1b5318240b589c5cbd13982f2353e4a15e18178de773549a56436a225d013c",
+      "bytes": 22712,
+      "sha256": "260e47b15320ed722e1f546ae5f268583d9e122d34d4b2b98a60a04f922ae8ec",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BtLog.cs": {
@@ -45,8 +45,8 @@
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BtSelfTest.cs": {
-      "bytes": 14599,
-      "sha256": "de531bb9a52efe82e99082a3d705dd76047fd808d8610460ef897cd859e4af0d",
+      "bytes": 15697,
+      "sha256": "67eb062fff1533138e4451226a8e2c93be7a0b0203eb7c07e3a5c2cb7ab26382",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BtSettings.cs": {
@@ -70,8 +70,8 @@
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/HomeTool.cs": {
-      "bytes": 24878,
-      "sha256": "d761d93b12521c609f616d194218249c36c7ba211cd9b835dbadeb31e01eef2e",
+      "bytes": 24880,
+      "sha256": "96806701a224d6d94791ecc2c596deb379d530fbbf60ea983bd4d8ceec0c6676",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/MeasureTool.cs": {
@@ -90,13 +90,13 @@
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/Rf.cs": {
-      "bytes": 8439,
-      "sha256": "95a326c57e431368bb9cbec40d292144365bc36226af79dbd30c57818864e77c",
+      "bytes": 8957,
+      "sha256": "f0e5ca6f6fb83783dd9067e164e00743779947b1373087e3a6d67f0f62644efa",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/ServerGate.cs": {
-      "bytes": 8800,
-      "sha256": "69e09b764e55bcd23d0b070a89bdf5180c62dac28c2ca000049521612ae487b0",
+      "bytes": 9008,
+      "sha256": "f734081588cbe9960dfe6f9a65a157d61ecff053d592fb1f14a6c6f28a7aea84",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/Shared/Analysis.cs": {

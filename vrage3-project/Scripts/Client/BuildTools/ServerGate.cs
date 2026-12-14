@@ -160,7 +160,7 @@ internal static class ServerGate
     private static object? TryGet(Session session, string typeName)
     {
         Type? type = Rf.TypeOrNull(typeName, BtGame.Sim);
-        return type == null ? null : Rf.SessionComponent(session, type);
+        return type == null ? null : BtGame.SessionTryGet(session, type);
     }
 }
 

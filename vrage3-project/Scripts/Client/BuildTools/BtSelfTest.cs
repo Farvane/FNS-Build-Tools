@@ -103,6 +103,21 @@ internal sealed class BtSelfTest
     {
         Add("target", null, () =>
         {
+            // An automated run spawns a small dynamic ship named "FNS Mod Test Ship"; wait up to 45 s for it.
+            foreach (GridRef g in BtGame.AllGrids())
+            {
+                if (g.Entity.DebugName != null && g.Entity.DebugName.StartsWith("FNS Mod Test Ship", StringComparison.Ordinal))
+                {
+                    _grid = g;
+                    BtGame.TestTarget = g;
+                    _originalPlanes = g.Planes();
+                    return "test ship '" + g.Name + "', " + g.BlockCount + " blocks; placer " + (BtGame.Placer() != null ? "found" : "not found (no block equipped)");
+                }
+            }
+
+            if (DateTime.UtcNow - _stepStarted < TimeSpan.FromSeconds(45))
+                return null;
+
             GridRef? best = null;
             double bestDistance = double.MaxValue;
             Keen.VRage.Core.WorldTransform? camera = BtGame.Camera();
@@ -126,7 +141,7 @@ internal sealed class BtSelfTest
             BtGame.TestTarget = best;
             _originalPlanes = best.Planes();
             return "nearest grid '" + best.Name + "', " + best.BlockCount + " blocks, " + Math.Round(bestDistance) + " m; placer " + (BtGame.Placer() != null ? "found" : "not found");
-        });
+        }, TimeSpan.FromSeconds(60));
 
         Add("info", null, () =>
         {
@@ -323,6 +338,10 @@ internal sealed class BtSelfTest
 
             if (_reported.StartsWith("SKIP ", StringComparison.Ordinal))
                 return _reported;
+
+            // A fault (status unavailable, an exception) fails; a rule refusal is a valid answer.
+            if (_reported.IndexOf("unavailable (", StringComparison.Ordinal) >= 0 || _reported.IndexOf("Check the SE2 log", StringComparison.Ordinal) >= 0)
+                return "FAIL " + _reported;
 
             bool refused = _reported.IndexOf("refused", StringComparison.OrdinalIgnoreCase) >= 0 || _reported.IndexOf("Could not", StringComparison.Ordinal) >= 0
                 || _reported.IndexOf("rejected", StringComparison.Ordinal) >= 0 || _reported.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0;

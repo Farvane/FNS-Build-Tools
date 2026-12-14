@@ -123,7 +123,12 @@ internal sealed class Rf
     public static object? Call(object target, string name, params object?[] args)
     {
         MethodInfo? best = null;
-        foreach (MethodInfo m in target.GetType().GetMethods(Any))
+        // Interface methods too: explicit implementations (IGameServer.StopEntityMovement) are not found by name on the type.
+        var candidates = new List<MethodInfo>(target.GetType().GetMethods(Any));
+        foreach (Type iface in target.GetType().GetInterfaces())
+            candidates.AddRange(iface.GetMethods());
+
+        foreach (MethodInfo m in candidates)
         {
             if (m.Name != name || m.IsGenericMethodDefinition)
                 continue;

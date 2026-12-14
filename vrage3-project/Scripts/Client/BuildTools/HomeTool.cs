@@ -405,7 +405,7 @@ internal sealed class HomeTool
         if (type == null)
             return null;
 
-        return Rf.SessionComponent(BtGame.Session, type) ?? Rf.SessionComponent(BtGame.Server, type);
+        return BtGame.SessionTryGet(BtGame.Session, type) ?? BtGame.SessionTryGet(BtGame.Server, type);
     }
 
     private static void StopMovement(Entity entity)
