@@ -42,11 +42,20 @@ outlines drawn, clear width, thrust (refused: no thrusters), section view (cut, 
 finder, conveyor view, freeze, release all, Home Grid (grid + player to 0,0,0), Return, Front view, Back from view,
 Studio Lighting link, radial, screens. A screenshot confirmed the asymmetry outlines.
 
+Rerun with a richer ship (cargo container, two conveyor tubes, hydrogen thruster, battery): 21 pass, 0 fail, with
+thrust balance "Forward: 1 thruster, 1.90 MN, 3.69 m off CoM" and the conveyor view "4 conveyor blocks in 1 network,
+1 linked to nothing" (screenshot: networked cargo in blue, the unconnected thruster pulsing orange, the rest
+ghosted). The self-test always targets through `BtGame.TestTarget`, so the real targeting path was checked
+separately: with the render camera pointed at the ship, `BtGame.Aim()` hit a light armour block, `RequireTarget()`
+returned the ship and `MarkAimed()` marked a 2.5 m block. Vanilla launch (no Pulsar) with `-loadScripts` reaches the
+main menu.
+
 ## Not tested
 
-A person using the radial and screens (look, hover, Esc), vanilla launch in a world, multiplayer, the conveyor
-view on a ship with conveyors (networks, highlights), thrust balance with thrusters, the Freeze re-freeze path,
-Home Grid with subgrids, UI scaling, gamepad.
+A person using the chord, radial and screens (look, hover, Esc; the game's screenshot cannot capture Avalonia
+screens), targeting through the block placer with a block equipped (the placer exists only then), loading a world in
+a vanilla launch, multiplayer, conveyor networks across subgrids, the Freeze re-freeze path, Home Grid with subgrids,
+UI scaling, gamepad.
 
 ## Owner playtest checklist (mod v1.0.0)
 
