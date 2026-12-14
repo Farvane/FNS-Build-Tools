@@ -2,7 +2,7 @@
  "title": "BUILD TOOLS",
  "modhub": "FNS Build Tools",
  "workshop": "FNS Build Tools",
- "about": "What the mod does, drawn in the mod's own overlay colours (MeasureTool.cs): measure mark A (green #42B77B) and mark B (blue #3584C4) as cell boxes round two Command Bay stations (FNS Blue seats, the mod's accent), the tape between them, the orange (#E96512) clearance across the gap and a white symmetry plane between them. Lines are backdrop strips with glow materials. Badge REQUIRES -LOADSCRIPTS.",
+ "about": "What the mod does, drawn in the mod's own overlay colours (MeasureTool.cs): measure mark A (green #42B77B) and mark B (blue #3584C4) as cell boxes round two Command Bay stations (seats in OPC Orange, the same paint as the Paint Gun Color Picker preview), the tape between them, the orange (#E96512) clearance across the gap and a white symmetry plane between them. Lines are backdrop strips with glow materials. Badge REQUIRES -LOADSCRIPTS.",
  "placements": [
   {
    "blend": "FNS-Command-Stations/blender/generated/FNSCmdBayFrame.blend",
@@ -24,9 +24,9 @@
    "rot": 0,
    "anchor": "origin",
    "paint": [
-    0.06,
-    0.39,
-    0.94
+    0.4621,
+    0.0612,
+    0.0086
    ]
   },
   {
@@ -49,9 +49,9 @@
    "rot": 0,
    "anchor": "origin",
    "paint": [
-    0.06,
-    0.39,
-    0.94
+    0.4621,
+    0.0612,
+    0.0086
    ]
   },
   {
