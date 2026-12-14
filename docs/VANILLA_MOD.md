@@ -47,3 +47,18 @@ Studio Lighting link, radial, screens. A screenshot confirmed the asymmetry outl
 A person using the radial and screens (look, hover, Esc), vanilla launch in a world, multiplayer, the conveyor
 view on a ship with conveyors (networks, highlights), thrust balance with thrusters, the Freeze re-freeze path,
 Home Grid with subgrids, UI scaling, gamepad.
+
+## Owner playtest checklist (mod v1.0.0)
+
+Start SE2 with `-loadScripts` and without the Build Tools Pulsar plugin (or the mod stays idle). For a local test the
+MCP can mount the project: `game_launch_test(projects=["FNS Build Tools"], load_scripts=True, launcher="vanilla")`.
+
+1. In a creative world with your own ship, press **Ctrl+Alt+F3** with empty hands and with a block equipped: the radial opens.
+2. **Symmetry**: all axes → CoG, then turn on symmetry mode in the block placer to see the planes; X/Y/Z alone; CoR inside a room; corridor; clear; Plane presets (save, apply on another grid, delete).
+3. **Nudge** while facing along an axis: the plane moves half a cell / a cell, away from you for +.
+4. **Measure**: Mark A on one block, Mark B on another (outlines and the A↔B line and label show with empty hands); Midpoint → symmetry; Clear width inside a corridor (orange lines for 10 s); Centerline readout follows your aim.
+5. **Grid**: Grid info (and Thrust balance on a ship with thrusters), Home Grid (CoG) and Return, Home Grid (CoM) on a ship with rotors or connectors, Freeze and release, Release all.
+6. **View**: each side, then Back from view.
+7. **Inspect**: Section view (cut, flip, slab, move the cut), Conveyor view on a ship with conveyors (network colours, everything else ghosted), Asymmetry finder (red/yellow/magenta, faint boxes where mirrors are missing), Overlay off. Ghost opacity in Settings.
+8. In survival or on another player's grid, Home Grid / Freeze refuse with the reason.
+9. With FNS Studio Lighting (mod) also loaded: the Lighting sector works.
