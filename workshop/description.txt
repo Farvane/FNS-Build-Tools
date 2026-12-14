@@ -1,0 +1,16 @@
+Precision building helpers: symmetry planes at the centre of a grid or room, measuring, grid info and thrust balance, Home Grid, axis views, Freeze, and section, conveyor and asymmetry overlays.
+
+Script-only mod: it needs the -loadScripts launch option (Steam > Space Engineers 2 > Properties > Launch options). Without it the mod does nothing.
+
+- Ctrl+Alt+F3 opens the FNS menu: Symmetry, Measure, Grid, Nudge, Inspect, View, Lighting (with FNS Studio Lighting) and Settings. Tools act on the grid under your crosshair, with or without a block equipped.
+- Symmetry: every axis or one axis to the Center of Grid, to the Center of the Room you stand in, corridor mode, clear, nudge by half a cell or a cell, and saved plane sets.
+- Measure: mark blocks A and B for a tape measure, set symmetry to their midpoint, clear width where you stand, and a live centreline readout.
+- Grid: info (size, blocks, mass, centre of mass), thrust balance, Home Grid (centre at world 0,0,0, squared to the axes, with its subgrids and you) and Return, Freeze and release.
+- View: front, back, left, right, top and bottom views of the grid, and back.
+- Inspect: section view (whole blocks; armour in 8 m sectors), conveyor networks in colour with everything else ghosted, and the asymmetry finder.
+- Home Grid, the views and Freeze change the world, so they work only in single player or a game you host, in creative mode, on your own grid. Overlays and outlines are local to your client.
+- Settings are kept in %AppData%\SpaceEngineers2\FNS\BuildTools\settings.json.
+
+The Pulsar plugin "[FNS] GRIDWORX - Build Tools" does all this and more (naming, repaint, fix asymmetry, split preview, leak finder and other checks). If both are loaded, the mod stays idle.
+
+Community mod, not an official Keen Software House product.

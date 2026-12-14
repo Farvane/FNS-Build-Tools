@@ -1,0 +1,89 @@
+{
+  "title": "BUILD TOOLS",
+  "modhub": "FNS Build Tools",
+  "workshop": "FNS Build Tools",
+  "about": "The scripted vanilla mod has no blocks: one block from each FNS mod along a bulkhead (as the Paint Gun Color Picker recipe), Hull White with an FNS Blue (#3584C4, scaled to the same paint brightness as the Paint Gun recipe's orange) on the seat and the wall behind the emblem. Badge REQUIRES -LOADSCRIPTS (owner wording for script-only mods, 2026-12-13).",
+  "placements": [
+    {
+      "blend": "FNS-Command-Stations/blender/generated/FNSCmdBayFrame.blend",
+      "loc": [
+        -3.75,
+        -0.9,
+        0
+      ],
+      "anchor": "origin"
+    },
+    {
+      "blend": "FNS-Command-Stations/blender/generated/FNSCmdBaySeat.blend",
+      "loc": [
+        -3.75,
+        -0.9,
+        0
+      ],
+      "anchor": "origin",
+      "paint": [
+        0.06,
+        0.39,
+        0.94
+      ]
+    },
+    {
+      "blend": "FNS-Decor-Pack/blender/FNSDecorEmblemLarge.blend",
+      "loc": [
+        -1.375,
+        0,
+        0
+      ],
+      "anchor": "origin"
+    },
+    {
+      "blend": "FNS-Bulwark/blender/FNSBulwarkViewportSide.blend",
+      "loc": [
+        2.25,
+        0.25,
+        0
+      ]
+    }
+  ],
+  "backdrops": [
+    {
+      "size": [
+        2.5,
+        2.5
+      ],
+      "loc": [
+        -1.375,
+        0.125,
+        0
+      ],
+      "material": "PaintedMetalColorable",
+      "paint": [
+        0.06,
+        0.39,
+        0.94
+      ]
+    }
+  ],
+  "atlas_dirs": [
+    "FNS-Decor-Pack/decals",
+    "FNS-Bulwark/decals",
+    "FNS-Bulwark-Passages/textures/fnstrims01"
+  ],
+  "paint": [
+    0.888,
+    0.871,
+    0.838
+  ],
+  "camera": {
+    "yaw": -26,
+    "pitch": 5,
+    "distance": 2.0
+  },
+  "room": {
+    "origin": [
+      -5.0,
+      1.3
+    ]
+  },
+  "badge": "REQUIRES -LOADSCRIPTS"
+}

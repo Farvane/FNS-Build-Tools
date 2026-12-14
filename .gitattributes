@@ -1,0 +1,7 @@
+# Mod Hub writes its project files with CRLF line endings and records an MD5 hash of
+# those bytes in each .meta file ("FileHash"). Check them out as CRLF on every machine,
+# whatever core.autocrlf says, or Mod Hub publish fails with "Asset file hash does not
+# match hash saved in metadata".
+vrage3-project/** text=auto eol=crlf
+vrage3-project/**/*.zip binary
+vrage3-project/**/*.png binary
