@@ -613,6 +613,49 @@ through a cell center. Both are exact. SE2 grid cells are 0.25 m.
 - [ ] Linux (Proton): the plugin appears in Pulsar, loads, and the hotkeys work.
 - [ ] Not tested yet: a dedicated server or a multiplayer client.
 
+## Vanilla mod (needs -loadScripts)
+
+**FNS Build Tools** is the core of this plugin as a scripted Space Engineers 2 mod: no Pulsar needed. It is
+**script-only**: SE2 runs mod scripts only when started with the `-loadScripts` launch option (Steam > Space
+Engineers 2 > Properties > Launch options). Without it the mod does nothing. Validated on SE2 4.1.1.97 (mod v1.0.0).
+
+### Use
+
+**Ctrl+Alt+F3** opens the FNS radial (the plugin's chord: the mod stays idle while the plugin is loaded):
+
+- **Symmetry:** all axes, X, Y or Z to the CoG; all axes or corridor to the CoR; clear; plane presets (screen).
+- **Measure:** mark A / B, midpoint to symmetry, clear width here, centreline readout, clear marks.
+- **Grid:** grid info (screen, with thrust balance), Home Grid (CoG or CoM), Return, freeze / release, release all.
+- **Nudge:** the plane you face, ±½ cell or ±1 cell.
+- **Inspect:** conveyor view, section view (flip, cut / slab, move the cut), asymmetry finder, overlay off.
+- **View:** front, back, left, right, top, bottom, back from view.
+- **Lighting:** with FNS Studio Lighting (plugin or mod) running.
+- **Settings:** hotkey, ghost opacity, Home Grid clearance check, debug logging.
+
+Tools act on the grid under the crosshair, with or without a block equipped, and outlines and labels show with empty
+hands too. Home Grid, Return, the views and Freeze follow the same rules as the plugin (see
+[Survival and hosted games](#survival-and-hosted-games)), checked on the in-process server before anything moves.
+Settings live in `%AppData%\SpaceEngineers2\FNS\BuildTools\settings.json`; `PlanePresets` and `GhostOpacity` keep
+the plugin's format.
+
+### What the mod does not have (plugin only)
+
+Naming and first-person selection, repaint and snap to palette, fix asymmetry, placement blocker marks, preflight,
+split preview, weak points, leak finder, trace, find blocks, construction, exhaust, turret arcs, rooms, engineer access,
+snapshot diff, conveyor port problem marks, the legacy hotkeys, and the asymmetry finder's left/right counterpart rule.
+Freeze is kept by re-freezing once a second (the plugin blocks the game's anchoring test with Harmony). See
+[docs/VANILLA_MOD.md](docs/VANILLA_MOD.md) for the parity table and tests. Multiplayer has not been validated.
+
+### Source
+
+`vrage3-project/` is a `mod_snapshot` of the Mod Hub project (FNS Dev MCP), with the scripts in
+`vrage3-project/Scripts/Client/BuildTools/` and the FNS mod UI kit in `Scripts/Client/FnsModUi/` (synced from FNS Dev
+MCP `kits/mod-ui`, never edited here). `Scripts/Client/BuildTools/Shared/` holds copies of game-free plugin files
+(`GridMath`, `Measure`, `RoomFill`, `Asymmetry`, `Section`, `Analysis`, `Look`): the plugin's `ClientPlugin` copies are
+the master; change them there, run the unit tests, then copy. The scripts use VRage and CoreLib only, so Keen's SDK
+Builder can build the project. The mod is published with FNS Dev MCP `workshop_publish`, never from Mod Hub (Mod Hub
+uploads leave `Scripts/` out). `workshop/` holds the Workshop text, preview and its render recipe.
+
 ## Development
 
 Requires the installed game assemblies and .NET 10 SDK:
