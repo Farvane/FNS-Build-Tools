@@ -1,0 +1,15 @@
+{
+  "kitVersion": "0.2.0",
+  "source": "FNS-Dev-MCP kits/mod-ui/src",
+  "commit": "04c7f70",
+  "files": {
+    "FnsAvalonia.cs": "43fd0c430b649bf62c3034c68dc2fe8ee088e35a37628ec489f169c64e9fbce3",
+    "FnsChord.cs": "d5c1cd294e047cb80ef4bfa13f6efe0a8ee99ba5ad6f33ae96bd1f4a68568c73",
+    "FnsHook.cs": "3ec28ecae11eb18b9dd41ce331060f3e2afa759d63a90957f6fc080b174da4b5",
+    "FnsModUi.cs": "3898fbadd827653e259722b0e8465a0e51908082ecd1c12bb18ecfb194733948",
+    "FnsRadial.cs": "b1ecb1096ddb32b513314f9327938c1bcd8ab84b215b8deb45f3954d1af87e5e",
+    "FnsReflect.cs": "367402386ff03fc8905ca1ed4c8e2a109e71be8d2d85e4f4d517536db637e6fd",
+    "FnsScreen.cs": "4a8be90e4a4b05821bcf147f17b2e026916b75c53776e0718a31b87fa68efc88",
+    "FnsUi.cs": "579ca5d8209e88fd4d19683504ba873e7bf7b114a3de8ccd77b2afdb5b7330fe"
+  }
+}

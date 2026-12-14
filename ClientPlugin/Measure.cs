@@ -19,7 +19,7 @@ public readonly record struct CellBox(int MinX, int MinY, int MinZ, int MaxX, in
 }
 
 /// <summary>Tape result between two marked blocks on the same grid.</summary>
-public readonly record struct TapeResult(CellSpan[] Outer, double[] CenterDeltaMeters, double CenterDistanceMeters, int[] SeparatedAxes)
+public readonly record struct TapeResult(IReadOnlyList<CellSpan> Outer, double[] CenterDeltaMeters, double CenterDistanceMeters, int[] SeparatedAxes)
 {
     /// <summary>Symmetry plane distance (doubled cells) halfway between the two blocks on an axis.</summary>
     public int Midpoint(int axis) => Outer[axis].PlaneDistance;
@@ -35,7 +35,9 @@ public static class Measure
     /// </summary>
     public static TapeResult Tape(CellBox a, CellBox b)
     {
-        var outer = new CellSpan[3];
+        // A list, not an array: SE2's mod-script whitelist bans arrays of mod-defined structs (VRS1001), and the
+        // vanilla mod copies this file.
+        var outer = new List<CellSpan> { default, default, default };
         var delta = new double[3];
         var separated = new List<int>(3);
         for (var axis = 0; axis < 3; axis++)
