@@ -50,11 +50,13 @@ separately: with the render camera pointed at the ship, `BtGame.Aim()` hit a lig
 returned the ship and `MarkAimed()` marked a 2.5 m block. Vanilla launch (no Pulsar) with `-loadScripts` reaches the
 main menu.
 
+**Owner playtest (2026-12-14): full pass.** Vanilla launch (no Pulsar) with `-loadScripts`, both FNS mods mounted,
+new empty Creative world: every step of the checklist below passed, including the chord, radial, screens and the
+radial with a block equipped. The game log stayed clean.
+
 ## Not tested
 
-A person using the chord, radial and screens (look, hover, Esc; the game's screenshot cannot capture Avalonia
-screens), targeting through the block placer with a block equipped (the placer exists only then), loading a world in
-a vanilla launch, multiplayer, conveyor networks across subgrids, the Freeze re-freeze path, Home Grid with subgrids,
+Multiplayer, conveyor networks across subgrids, the Freeze re-freeze path, Home Grid with subgrids,
 UI scaling, gamepad.
 
 ## Owner playtest checklist (mod v1.0.0)
