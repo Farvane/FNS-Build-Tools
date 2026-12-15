@@ -64,6 +64,31 @@ public sealed class FnsChord
         return new FnsChord(text, ctrl, alt, shift, key);
     }
 
+    /// <summary>
+    /// The chord held right now ("Ctrl+Alt+F3"), or null while no key other than Ctrl, Alt and Shift is down. For a
+    /// "press the new keys" control: poll it each frame, starting once it has been null (the click or key that opened it).
+    /// </summary>
+    public static string? Held(FnsUi ui)
+    {
+        if (ui.Keyboard is not { } keyboard)
+            return null;
+
+        foreach (FieldInfo field in typeof(KeyboardInputs).GetFields(BindingFlags.Public | BindingFlags.Static))
+        {
+            string name = field.Name;
+            if (name.IndexOf("Control", StringComparison.Ordinal) >= 0 || name.IndexOf("Ctrl", StringComparison.Ordinal) >= 0
+                || name.IndexOf("Alt", StringComparison.Ordinal) >= 0 || name.IndexOf("Shift", StringComparison.Ordinal) >= 0
+                || name.IndexOf("Win", StringComparison.Ordinal) >= 0 || name == "Escape")
+                continue;
+
+            if (field.GetValue(null) is DigitalInput key && key.IsActive(keyboard))
+                return (KeyboardInputs.Control.IsActive(keyboard) ? "Ctrl+" : string.Empty) + (KeyboardInputs.Alt.IsActive(keyboard) ? "Alt+" : string.Empty)
+                    + (KeyboardInputs.Shift.IsActive(keyboard) ? "Shift+" : string.Empty) + name;
+        }
+
+        return null;
+    }
+
     /// <summary>True once per press (the frame the chord goes down).</summary>
     public bool Pressed(FnsUi ui)
     {

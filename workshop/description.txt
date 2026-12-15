@@ -1,15 +1,15 @@
-Precision building helpers: symmetry at the centre of a grid or room, measuring, inspection overlays, a preflight check, batch naming, repaint and fix asymmetry.
+Precision building helpers: symmetry at the center of a grid or room, measuring, inspection overlays, a preflight check, batch naming, repaint and fix asymmetry.
 
 Script-only mod: it needs the -loadScripts launch option (Steam > Space Engineers 2 > Properties > Launch options). Without it the mod does nothing.
 
 Ctrl+Alt+F3 opens the FNS menu. Tools act on the grid under your crosshair, with or without a block equipped.
 
-- Symmetry: planes to the centre of the grid or of the room you stand in, corridor mode, nudge, saved plane sets.
-- Measure: tape between two blocks, midpoint to symmetry, clear width, centreline readout, and marks on the blocks that stop a placement.
-- Grid: info, thrust balance, Home Grid and Return, Freeze.
+- Symmetry: planes to the center of the grid or of the room you stand in, corridor mode, nudge, saved plane sets.
+- Measure: tape between two blocks, midpoint to symmetry, clear width, centerline readout, and marks on the blocks that stop a placement.
+- Grid: info, thrust balance, block and component list with a resource budget, Home Grid and Return, Freeze.
 - View: look at the grid from any side, and back.
-- Inspect: conveyor networks and port problems, conveyor trace, section view, split preview, weak points, leak finder, rooms, engineer access, construction and damage, exhaust, turret arcs, asymmetry finder, snapshot comparison, find blocks, and grid stats with a resource budget. Preflight runs the checks in one go.
-- Repaint: recolour every block you found, or snap a ship to a palette. With undo.
+- Inspect: conveyor networks and port problems, conveyor trace, section view, split preview, weak points, leak finder, rooms, engineer access, construction and damage, exhaust, turret arcs, asymmetry finder and snapshot comparison. A color key on screen explains each view. Preflight runs the checks in one go.
+- Edit: find blocks by type, name or color, then repaint them, or match a whole ship to a palette. With undo.
 - Fix asymmetry: shows the missing mirror blocks, then places them. Undo for up to 64 blocks.
 - Naming: select blocks and name them by location, system, function and number.
 

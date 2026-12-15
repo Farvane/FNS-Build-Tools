@@ -194,7 +194,7 @@ internal sealed class HomeTool
                 StopMovement(entity);
 
             return string.Format(CultureInfo.InvariantCulture, "{0}Grid homed to 0,0,0 by {1} ({2} grid{3}{4}). Return (Grid ring) puts it back",
-                stopped ? "Stopped, then homed. " : string.Empty, useCenterOfMass ? "CoM" : "CoG", gridCount,
+                stopped ? "Stopped, then homed. " : string.Empty, useCenterOfMass ? "center of mass" : "grid center", gridCount,
                 gridCount == 1 ? string.Empty : "s", group.Character == null ? string.Empty : " + you");
         });
     }
@@ -310,7 +310,7 @@ internal sealed class HomeTool
     {
         if (useCenterOfMass)
         {
-            return (group.Grid.Mass() ?? throw new InvalidOperationException("Center of mass is unavailable for this grid (static grids have none). Use CoG")).CenterOfMass;
+            return (group.Grid.Mass() ?? throw new InvalidOperationException("Center of mass is unavailable for this grid (static grids have none). Use the grid center")).CenterOfMass;
         }
 
         // Center of the block bounding box: (Min + Max) / 2 cells × 0.25 m = PlaneDistance × 0.125.

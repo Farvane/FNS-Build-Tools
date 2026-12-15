@@ -1,6 +1,6 @@
 // FNS Build Tools (vanilla mod, needs -loadScripts): the kit app. Port of the plugin's ClientPlugin/Plugin.cs and its
 // radial (RadialScreen.cs) onto the FNS mod UI kit. One hotkey (default Ctrl+Alt+F3, UI_STANDARDS registry) opens the FNS
-// radial: Symmetry, Measure, Grid, Nudge, Inspect, Naming, View, Lighting (when FNS Studio Lighting runs) and Settings. Only the
+// radial: Symmetry, Measure, Grid, Nudge, Inspect, Edit, View, Lighting (when FNS Studio Lighting runs) and Settings. Only the
 // grid-changing tools touch the world, through the in-process server after the game's rules pass; overlays and outlines
 // are local. When the Build Tools Pulsar plugin is loaded the mod stands down: both would answer the same chord.
 #nullable enable
@@ -39,6 +39,7 @@ public sealed class BuildToolsApp : IFnsModUiApp
     {
         Inspect = new InspectTools(Overlays);
         Fix = new FixTool(Overlays);
+        Legend = new BtLegend(Overlays);
     }
 
     /// <inheritdoc/>
@@ -58,6 +59,8 @@ public sealed class BuildToolsApp : IFnsModUiApp
     internal InspectTools Inspect { get; }
 
     internal FixTool Fix { get; }
+
+    internal BtLegend Legend { get; }
 
     internal NamingTool Naming { get; } = new NamingTool();
 
@@ -126,6 +129,7 @@ public sealed class BuildToolsApp : IFnsModUiApp
             Freeze.Reset();
             Measure.ClearMarks();
             Overlays.Stop();
+            Legend.Remove();
             Inspect.Reset();
             Fix.Reset();
             Naming.Reset();
@@ -140,6 +144,7 @@ public sealed class BuildToolsApp : IFnsModUiApp
         BtTasks.Session.Tick();
         Measure.Tick();
         Overlays.Tick();
+        Legend.Tick(ui);
         Naming.Tick(ui);
         Blockers.Tick(ui);
         _selfTest?.Tick(ui);
@@ -182,7 +187,7 @@ public sealed class BuildToolsApp : IFnsModUiApp
     {
         Overlays.Opacity = Math.Clamp(opacity, 0f, 1f);
         Commit(s => s.GhostOpacity = Overlays.Opacity);
-        return "Ghost opacity " + Math.Round(Overlays.Opacity * 100) + " %.";
+        return "See-through blocks are now " + Math.Round(Overlays.Opacity * 100) + "% solid.";
     }
 
     internal string SetClearanceCheck(bool on)
@@ -239,7 +244,7 @@ public sealed class BuildToolsApp : IFnsModUiApp
             new FnsRadialItem("Grid") { Icon = Icons.Grid, Children = GridRing },
             new FnsRadialItem("Nudge") { Icon = Icons.Nudge, Children = NudgeRing },
             new FnsRadialItem("Inspect") { Icon = Icons.Inspect, Children = InspectRing },
-            new FnsRadialItem("Naming") { Icon = Icons.Naming, Children = NamingRing },
+            new FnsRadialItem("Edit") { Icon = Icons.Edit, Children = EditRing },
             new FnsRadialItem("View") { Icon = Icons.View, Children = ViewRing },
         };
         if (StudioLink.Installed)
@@ -251,12 +256,12 @@ public sealed class BuildToolsApp : IFnsModUiApp
 
     private IReadOnlyList<FnsRadialItem> SymmetryRing() => new[]
     {
-        Sync("All axes → CoG", () => SymmetryTools.ToCenterOfGrid(SymmetryTools.All)),
-        Sync("X → CoG", () => SymmetryTools.ToCenterOfGrid(0)),
-        Sync("Y → CoG", () => SymmetryTools.ToCenterOfGrid(1)),
-        Sync("Z → CoG", () => SymmetryTools.ToCenterOfGrid(2)),
-        Sync("All axes → CoR", () => SymmetryTools.ToCenterOfRoom(corridor: false)),
-        Sync("Corridor → CoR", () => SymmetryTools.ToCenterOfRoom(corridor: true)),
+        Sync("All axes → grid center", () => SymmetryTools.ToCenterOfGrid(SymmetryTools.All)),
+        Sync("X → grid center", () => SymmetryTools.ToCenterOfGrid(0)),
+        Sync("Y → grid center", () => SymmetryTools.ToCenterOfGrid(1)),
+        Sync("Z → grid center", () => SymmetryTools.ToCenterOfGrid(2)),
+        Sync("All axes → room center", () => SymmetryTools.ToCenterOfRoom(corridor: false)),
+        Sync("Corridor → room center", () => SymmetryTools.ToCenterOfRoom(corridor: true)),
         Sync("Clear planes", () => SymmetryTools.Clear(SymmetryTools.All)),
         new FnsRadialItem("Plane presets…") { Run = () => _screens!.OpenPlanePresets() },
     };
@@ -274,8 +279,8 @@ public sealed class BuildToolsApp : IFnsModUiApp
     private IReadOnlyList<FnsRadialItem> GridRing() => new[]
     {
         new FnsRadialItem("Grid info") { Run = () => _screens!.OpenGridInfo() },
-        Later("Home grid (CoG)", report => Home.Home(useCenterOfMass: false, report)),
-        Later("Home grid (CoM)", report => Home.Home(useCenterOfMass: true, report)),
+        Later("Home: by grid center", report => Home.Home(useCenterOfMass: false, report)),
+        Later("Home: by center of mass", report => Home.Home(useCenterOfMass: true, report)),
         Later("Return grid", Home.Return, null, () => Home.CanReturn ? null : "Nothing to return: Home a grid first"),
         Later("Freeze / release", Freeze.Toggle, () => Freeze.FrozenCount > 0 ? true : (bool?)null),
         Later("Release all frozen", Freeze.UnfreezeAll, null, () => Freeze.FrozenCount > 0 ? null : "No grids are frozen"),
@@ -292,23 +297,68 @@ public sealed class BuildToolsApp : IFnsModUiApp
     private IReadOnlyList<FnsRadialItem> InspectRing() => new[]
     {
         new FnsRadialItem("Inspect window…") { Run = () => _inspectScreens!.OpenInspect() },
-        Sync("Preflight check", Inspect.Preflight),
-        Sync("Conveyor view", Inspect.ToggleConveyor, () => Overlays.Is<ConveyorOverlay>()),
-        Sync("Section view", Inspect.ToggleSection, () => Overlays.Is<SectionOverlay>()),
-        Sync("Split preview", Inspect.ToggleSplit, () => Overlays.Is<SplitOverlay>()),
-        Sync("Leak finder", Inspect.ToggleLeak, () => Overlays.Is<LeakOverlay>()),
-        Sync("Asymmetry finder", Inspect.ToggleAsymmetry, () => Overlays.Is<AsymmetryOverlay>()),
-        Sync("Trace: mark A / B", Inspect.MarkTrace, () => Overlays.Is<TraceOverlay>()),
-        Sync("Overlay off", Overlays.Stop, null, () => Overlays.Current == null ? "No overlay is running" : null),
+        new FnsRadialItem("Preflight check") { Run = () => _inspectScreens!.OpenInspect(preflight: true) },
+        View<ConveyorOverlay>("Conveyor view", Inspect.ToggleConveyor),
+        new FnsRadialItem("Section view") { Children = SectionRing, IsOn = () => Overlays.Is<SectionOverlay>() },
+        View<SplitOverlay>("Split preview", Inspect.ToggleSplit),
+        View<LeakOverlay>("Leak finder", Inspect.ToggleLeak),
+        View<AsymmetryOverlay>("Asymmetry finder", Inspect.ToggleAsymmetry),
+        View<TraceOverlay>("Conveyor trace", Inspect.MarkTrace),
+        Sync("View off", Overlays.Stop, null, () => Overlays.Current == null ? "No view is on" : null),
     };
 
-    private IReadOnlyList<FnsRadialItem> NamingRing() => new[]
+    private IReadOnlyList<FnsRadialItem> SectionRing()
     {
+        Func<string?> off = () => Overlays.Is<SectionOverlay>() ? null : "Turn the section view on first";
+        FnsRadialItem Change(string label, Action<SectionOverlay> change) => Sync(label, () => Inspect.Section(change), null, off);
+        return new[]
+        {
+            View<SectionOverlay>("On / off", Inspect.ToggleSection),
+            Change("Cut 1 m further", s => s.Move(4)),
+            Change("Cut 1 cell further", s => s.Move(1)),
+            Change("Cut 1 cell closer", s => s.Move(-1)),
+            Change("Cut 1 m closer", s => s.Move(-4)),
+            Change("Cut where I face", s => s.Reaim()),
+            Change("Show other side", s => s.Flip()),
+            Change("One deck only", s => s.ToggleSlab()),
+        };
+    }
+
+    private IReadOnlyList<FnsRadialItem> EditRing() => new[]
+    {
+        new FnsRadialItem("Edit window…") { Run = () => _inspectScreens!.OpenEdit() },
+        View<FixPlanOverlay>("Fix asymmetry: plan", Fix.Plan),
+        Later("Fix asymmetry: place", Fix.Apply, null, () => Fix.HasPlan ? null : "Show the plan first and check the outlines"),
         new FnsRadialItem("Naming window…") { Run = () => _inspectScreens!.OpenNaming() },
         Sync("Select aimed block", Naming.ToggleAimed),
         Sync("Selection mode", Naming.ToggleSelecting, () => Naming.Selecting),
         Sync("Clear selection", Naming.Clear, null, () => Naming.Count == 0 ? "Nothing is selected" : null),
     };
+
+    /// <summary>A radial toggle for a view.</summary>
+    private FnsRadialItem View<T>(string label, Func<string> toggle) where T : Overlay =>
+        new FnsRadialItem(label) { IsOn = () => Overlays.Is<T>(), Run = () => ShowView(toggle) };
+
+    /// <summary>
+    /// Starts (or stops) a view. The color key on the HUD shows what it found, so a toast is only for a view that did not
+    /// start, or when the key cannot be shown.
+    /// </summary>
+    internal void ShowView(Func<string> toggle) => Toast(() =>
+    {
+        string text = toggle();
+        if (Overlays.Current == null)
+            return text;
+
+        Overlay started = Overlays.Current;
+        BtTasks.Session.Every(TimeSpan.FromMilliseconds(600), () =>
+        {
+            if (!Legend.Attached && ReferenceEquals(Overlays.Current, started))
+                FnsUi.Session.Toast(text);
+
+            return true;
+        });
+        return string.Empty;
+    });
 
     private IReadOnlyList<FnsRadialItem> ViewRing()
     {
@@ -376,7 +426,9 @@ public sealed class BuildToolsApp : IFnsModUiApp
     {
         try
         {
-            FnsUi.Session.Toast(action());
+            string text = action();
+            if (text.Length > 0)
+                FnsUi.Session.Toast(text);
         }
         catch (Exception error)
         {
@@ -435,9 +487,9 @@ public sealed class BuildToolsApp : IFnsModUiApp
         public const string Grid = "M12 2 L21 7 L21 17 L12 22 L3 17 L3 7 Z M3 7 L12 12 L21 7 M12 12 L12 22";
         public const string Nudge = "M12 2 V22 M2 12 H22 M9 5 L12 2 L15 5 M9 19 L12 22 L15 19 M5 9 L2 12 L5 15 M19 9 L22 12 L19 15";
         public const string Inspect = "M3 10 A7 7 0 1 0 17 10 A7 7 0 1 0 3 10 M15.5 15.5 L21 21";
-        public const string Naming = "M3 12 L12 3 H21 V12 L12 21 Z M16 8 H16.01";
+public const string Edit = "M4 20 L5 15 L16 4 L20 8 L9 19 Z M13 7 L17 11";
         public const string View = "M2 12 C5 6 19 6 22 12 C19 18 5 18 2 12 Z M9 12 A3 3 0 1 0 15 12 A3 3 0 1 0 9 12";
         public const string Lighting = "M9 18 H15 M10 21 H14 M12 3 C8 3 6 6 6 9 C6 12 9 13 9 16 H15 C15 13 18 12 18 9 C18 6 16 3 12 3 Z";
-        public const string Settings = "M12 8 A4 4 0 1 0 12.01 8 M12 2 V5 M12 19 V22 M2 12 H5 M19 12 H22 M5 5 L7 7 M17 17 L19 19 M5 19 L7 17 M17 7 L19 5";
+        public const string Settings = "M4 6 H20 M4 12 H20 M4 18 H20 M8 4 V8 M16 10 V14 M10 16 V20";
     }
 }

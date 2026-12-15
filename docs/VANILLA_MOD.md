@@ -103,6 +103,26 @@ fails if clicks would be ignored.
 Open: Esc held for several frames closes the radial and then also opens the game's pause menu (UI kit, `CloseOnEscape` acts
 on key down). Seen with simulated input only.
 
+### v1.1.0 windows reworked (2026-12-15, vanilla SE2 4.1.1.97, no Pulsar)
+
+**45 pass, 0 fail, 1 skip** (Studio Lighting link, not mounted), no exceptions in the log. The windows were also driven
+button by button and checked on screenshots: preflight with Show, find, repaint and undo, fix asymmetry (15 blocks placed
+and removed), naming, plane presets, block list, key capture and the opacity slider.
+
+- Inspect is split: **Inspect** looks (preflight, views, snapshot), **Edit** changes (find, repaint, palette, fix
+  asymmetry). The Edit ring also holds the naming items. One view, or none, is on at a time; "View off" turns it off.
+- A button whose result is in the world closes its window. A button that cannot run is disabled and says why beside it.
+- `BtLegend` puts a color key for the running view on the game's HUD (name, result, colors). If a game update moves the
+  HUD panel it fails once, logs it, and results show as toasts again. The self-test waits for the key to appear.
+- Settings save as they change; hotkeys are set by pressing them.
+
+Two traps found here: `Rf.Num` returned 0 for a byte, so every swatch was black (now handles all whole-number types);
+and `() => Is<T>()` inside a generic local function gave every row the first row's answer in game, so capture
+`typeof(T)` in a local instead.
+
+Not tried by hand yet: a real mouse and keyboard on the new windows, UI scaling, and narrow (16:9) screens. The test
+screen was ultrawide.
+
 ### v1.0.0 (2026-12-14)
 
 SE2 4.1.1.97, Pulsar launch with `-loadScripts`, fresh empty world plus a spawned 10-block dynamic ship:
@@ -135,24 +155,25 @@ Start SE2 with `-loadScripts` and without the Build Tools Pulsar plugin (or the 
 MCP can mount the project: `game_launch_test(projects=["FNS Build Tools"], load_scripts=True, launcher="vanilla")`.
 
 1. In a creative world with your own ship, press **Ctrl+Alt+F3** with empty hands and with a block equipped: the radial opens.
-2. **Symmetry**: all axes → CoG, then turn on symmetry mode in the block placer to see the planes; X/Y/Z alone; CoR inside a room; corridor; clear; Plane presets (save, apply on another grid, delete).
+2. **Symmetry**: all axes → grid center, then turn on symmetry mode in the block placer to see the planes; X/Y/Z alone; room center inside a room; corridor; clear; Plane presets (save, apply on another grid, delete).
 3. **Nudge** while facing along an axis: the plane moves half a cell / a cell, away from you for +.
 4. **Measure**: Mark A on one block, Mark B on another (outlines and the A↔B line and label show with empty hands); Midpoint → symmetry; Clear width inside a corridor (orange lines for 10 s); Centerline readout follows your aim.
-5. **Grid**: Grid info (and Thrust balance on a ship with thrusters), Home Grid (CoG) and Return, Home Grid (CoM) on a ship with rotors or connectors, Freeze and release, Release all.
+5. **Grid**: Grid info (with Thrust on a ship with thrusters), Home: by grid center and Return, Home: by center of mass on a ship with rotors or connectors, Freeze and release, Release all.
 6. **View**: each side, then Back from view.
-7. **Inspect**: Section view (cut, flip, slab, move the cut), Conveyor view on a ship with conveyors (network colours, everything else ghosted), Asymmetry finder (red/yellow/magenta, faint boxes where mirrors are missing), Overlay off. Ghost opacity in Settings.
+7. **Inspect**: Section view (cut, flip, slab, move the cut), Conveyor view on a ship with conveyors (network colors, everything else ghosted), Asymmetry finder (red/yellow/magenta, faint boxes where mirrors are missing), View off. See-through blocks in Settings. The color key is on screen while a view is on, and goes away after.
 8. In survival or on another player's grid, Home Grid / Freeze / Fix asymmetry refuse with the reason; Repaint and naming
    refuse on another player's grid only. Also run Home Grid and Freeze with a block equipped.
 9. With FNS Studio Lighting (mod) also loaded: the Lighting sector works.
 
 ## Owner playtest checklist (additions in mod v1.1.0)
 
-10. **Inspect window** (Inspect ring): run the preflight check, press Show on a few rows, scroll to the end.
+10. **Inspect window** (Inspect ring): run the preflight check, press Show on a few rows (the window closes), open it again and use Turn off.
 11. **Split preview**: aim around a ship; the red pieces follow your aim. **Leak finder**: stand in a room with a hole.
 12. **Trace**: mark two conveyor blocks. **Rooms**, **Engineer access**: place a block, see "out of date", press Refresh.
 13. **Blocker marks** (Measure ring): equip a block, aim where it cannot go, click. Try one against another grid.
-14. **Find blocks** by type, then **Repaint matches** and **Undo repaint**.
-15. **Fix asymmetry**: set a plane, remove a block on one side, Plan, Apply, Undo.
+14. **Edit window** (Edit ring): **Find blocks** by type, then **Repaint matches** and **Undo repaint**.
+15. **Fix asymmetry** (Edit window): set a plane, remove a block on one side, Show plan, open the window again, Place, Undo.
 16. **Naming**: turn Selection mode on, aim and press Insert on three lights, name them. Then select blocks in the Terminal's
     Control Panel, close it, and open the naming window.
-17. **Snapshot**: take one, change the ship, show the changes.
+17. **Snapshot** (Inspect window): take one, change the ship, show the changes.
+18. **Settings**: click a hotkey, press new keys, then Default. Move the slider with a view on.

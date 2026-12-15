@@ -78,16 +78,17 @@ public sealed class FnsRadial : IFnsClosable
         FnsReflect.On(canvas, "PointerPressed", (_, e) => radial.Pressed(e));
         radial._canvas = canvas;
 
-        object disc = FnsAvalonia.Control("Controls.Border");
-        FnsReflect.Set(disc, "Width", Size + 40);
-        FnsReflect.Set(disc, "Height", Size + 40);
-        FnsReflect.Set(disc, "Background", FnsAvalonia.Brush(FnsTokens.Panel));
-        FnsReflect.Set(disc, "BorderBrush", FnsAvalonia.Brush(FnsTokens.PanelBorder));
-        FnsReflect.Set(disc, "BorderThickness", FnsAvalonia.Thickness(1));
-        FnsReflect.Set(disc, "CornerRadius", FnsReflect.New(FnsReflect.Avalonia("Avalonia.CornerRadius"), (Size + 40) / 2));
+        // An ellipse, not a Border with a corner radius of half its size: the game draws that as a rounded square.
+        object rim = Shape("Controls.Shapes.Ellipse", FnsTokens.Panel);
+        FnsReflect.Set(rim, "Width", Size + 40);
+        FnsReflect.Set(rim, "Height", Size + 40);
+        FnsReflect.Set(rim, "Stroke", FnsAvalonia.Brush(FnsTokens.PanelBorder));
+        FnsReflect.Set(rim, "StrokeThickness", 1.0);
+        object disc = FnsAvalonia.Control("Controls.Grid");
         FnsAvalonia.Align(disc, "Center", "Center");
-        FnsReflect.Set(disc, "Child", canvas);
         FnsAvalonia.Align(canvas, "Center", "Center");
+        FnsAvalonia.Add(disc, rim);
+        FnsAvalonia.Add(disc, canvas);
 
         object backdrop = FnsAvalonia.Control("Controls.Grid");
         FnsReflect.Set(backdrop, "Background", FnsAvalonia.Brush(FnsTokens.Backdrop));

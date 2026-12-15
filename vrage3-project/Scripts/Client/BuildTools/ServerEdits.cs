@@ -52,7 +52,7 @@ internal abstract class ServerJob
             }
 
             report(job.Refused != null ? what + " refused: " + job.Refused + ". Nothing was changed"
-                : job.Error != null ? what + " failed: " + job.Error + (job.Changed > 0 ? ". " + job.Changed + " block(s) may have changed" : string.Empty)
+                : job.Error != null ? what + " failed: " + job.Error + (job.Changed > 0 ? ". " + BtUi.Blocks(job.Changed) + " may have changed" : string.Empty)
                 : result());
             return true;
         });

@@ -189,6 +189,13 @@ internal sealed class SplitOverlay : Overlay
 
     public override string Name => "Split preview";
 
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Yellow, "The block you aim at"),
+        (Palette.Red, "Falls off if that block goes"),
+        (Palette.Orange, "Outline of a whole loose piece"),
+    };
+
     public override bool IncludeGroup => false;
 
     public override void Poll()
@@ -223,7 +230,7 @@ internal sealed class SplitOverlay : Overlay
         int removed = contacts.IndexOf(_block);
         SplitResult result = SplitAnalysis.Detached(removed, contacts.Neighbours(removed), contacts.Neighbours, Budget);
         frame.Boxes.Add((grid, BlockInfo.Box(_block), Palette.Yellow, 3f));
-        string name = BlockInfo.NameOf(_block);
+        string name = BlockInfo.TypeName(_block);
         string rule = " (" + contacts.Rule + ")";
         if (result.Status == SplitStatus.Holds)
         {
@@ -276,6 +283,11 @@ internal sealed class WeakPointsOverlay : Overlay
     }
 
     public override string Name => "Weak points";
+
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Orange, "Holds this many other blocks on by itself"),
+    };
 
     public override bool IncludeGroup => false;
 
@@ -332,6 +344,13 @@ internal sealed class LeakOverlay : Overlay
         : base(root) => _start = start;
 
     public override string Name => "Leak finder";
+
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Green, "Where you stood"),
+        (Palette.Cyan, "The way out"),
+        (Palette.Red, "The gap"),
+    };
 
     public override bool IncludeGroup => false;
 
@@ -391,6 +410,11 @@ internal sealed class RoomsOverlay : Overlay
 
     public override string Name => "Rooms";
 
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Network(0), "Each color is one sealed room"),
+    };
+
     public override bool IncludeGroup => false;
 
     public override bool RecomputeOnChange => false;
@@ -448,6 +472,12 @@ internal sealed class AccessOverlay : Overlay
 
     public override string Name => "Engineer access";
 
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Green, "Where you stood"),
+        (Palette.Red, "Out of reach from there"),
+    };
+
     public override bool IncludeGroup => false;
 
     public override bool RecomputeOnChange => false;
@@ -494,7 +524,7 @@ internal sealed class AccessOverlay : Overlay
                 continue;
 
             unreachable.Add(block);
-            names.Add(BlockInfo.NameOf(block));
+            names.Add(BlockInfo.TypeName(block));
         }
 
         OverlayFrame frame = OverlayFrame.Ghosting(BlockInfo.IsFunctional);

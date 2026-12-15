@@ -116,7 +116,7 @@ internal sealed class InspectTools
 
             _traceA = block;
             _traceGrid = grid;
-            return "Trace A: " + BlockInfo.NameOf(block) + ". Aim at B and mark again";
+            return "Trace starts at " + BlockInfo.TypeName(block) + ". Aim at the other end and pick Conveyor trace again";
         }
 
         if (ReferenceEquals(a, block))
@@ -140,13 +140,13 @@ internal sealed class InspectTools
     {
         query = query.Trim();
         if (query.Length == 0)
-            throw new InvalidOperationException(mode == FindMode.Colour ? "Type a colour as #RRGGBB"
-                : mode == FindMode.OffPalette ? "Type a Paint Color Picker preset name or a list of #RRGGBB colours" : "Type what to look for");
+            throw new InvalidOperationException(mode == FindMode.Colour ? "Type a color, for example #3584C4"
+                : mode == FindMode.OffPalette ? "Type a Paint Gun Color Picker preset name, or colors like #3584C4 #E96512" : "Type what to look for");
 
         var palette = new List<(byte R, byte G, byte B)>();
         if (mode == FindMode.Colour)
         {
-            palette.Add(BlockFilter.TryParseHex(query, out (byte R, byte G, byte B) c) ? c : throw new InvalidOperationException("Type the colour as #RRGGBB"));
+            palette.Add(BlockFilter.TryParseHex(query, out (byte R, byte G, byte B) c) ? c : throw new InvalidOperationException("That is not a color. Type it like #3584C4"));
         }
         else if (mode == FindMode.OffPalette)
         {
@@ -176,7 +176,7 @@ internal sealed class InspectTools
         // FNS Paint Gun Color Picker (the vanilla mod) keeps its presets here: "Presets": name → ["#RRGGBB", ...].
         string file = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(BtSettings.DefaultFile()))!, "PaintGunColorPicker", "settings.json");
         if (!File.Exists(file))
-            throw new InvalidOperationException("No FNS Paint Gun Color Picker presets found; type the palette as #RRGGBB colours instead");
+            throw new InvalidOperationException("No FNS Paint Gun Color Picker presets found; type the palette as colors instead, like #3584C4 #E96512");
 
         if (MiniJson.Parse(File.ReadAllText(file)) is not Dictionary<string, object?> root || MiniJson.Member(root, "Presets") is not Dictionary<string, object?> presets)
             throw new InvalidOperationException("No Paint Color Picker presets saved");
@@ -189,7 +189,7 @@ internal sealed class InspectTools
             if (value is string hex && BlockFilter.TryParseHex(hex, out (byte R, byte G, byte B) c))
                 colors.Add(c);
 
-        return colors.Count > 0 ? colors : throw new InvalidOperationException("Preset " + query + " has no colours");
+        return colors.Count > 0 ? colors : throw new InvalidOperationException("Preset " + query + " has no colors");
     }
 
     // ---- Repaint (in-process server; your own grids, painting allowed) ----
@@ -201,14 +201,14 @@ internal sealed class InspectTools
             throw new InvalidOperationException("Find the blocks to repaint first");
 
         if (!BlockFilter.TryParseHex(hex, out (byte R, byte G, byte B) rgb))
-            throw new InvalidOperationException("Type the new colour as #RRGGBB");
+            throw new InvalidOperationException("Choose the new color first: type it like #3584C4, or pick one below");
 
         ColorHSV color = PaintMath.Session.ToHsv(rgb);
         var paints = new List<(object, ColorHSV)>();
         foreach ((GridRef _, object block) in find.Matched)
             paints.Add((block, color));
 
-        Repaint(paints, n => "Repainted " + n + " block(s) " + BlockFilter.Hex(rgb), null, report);
+        Repaint(paints, n => "Repainted " + BtUi.Blocks(n) + " " + BlockFilter.Hex(rgb), null, report);
     }
 
     /// <summary>Snaps every off-palette block of the looked-at ship to its nearest palette colour (empty: the last off-palette find's).</summary>
@@ -216,7 +216,7 @@ internal sealed class InspectTools
     {
         query = query.Trim().Length == 0 ? LastPalette : query.Trim();
         if (query.Length == 0)
-            throw new InvalidOperationException("Type a Paint Color Picker preset name or #RRGGBB colours");
+            throw new InvalidOperationException("Type a Paint Gun Color Picker preset name, or colors like #3584C4 #E96512");
 
         GridRef root = BtGame.RequireTarget();
         List<(byte R, byte G, byte B)> palette = ResolvePalette(query);
@@ -229,7 +229,7 @@ internal sealed class InspectTools
         foreach ((object block, (byte R, byte G, byte B) paint) in off)
             paints.Add((block, PaintMath.Session.ToHsv(BlockFilter.Nearest(paint, palette))));
 
-        Repaint(paints, n => "Snapped " + n + " block(s) to the palette", () =>
+        Repaint(paints, n => "Matched " + BtUi.Blocks(n) + " to the palette", () =>
         {
             int still = root.Closing ? 0 : OffPalette(root, palette).Count;
             return still == 0 ? "; check: no block left off the palette" : "; check: " + still + " still off the palette";
@@ -247,7 +247,7 @@ internal sealed class InspectTools
         ServerJob.Post(replication, job, "Undo repaint", () =>
         {
             _lastRepaint = null;
-            return "Put back the paint of " + job.Changed + " block(s)";
+            return "Put back the paint of " + BtUi.Blocks(job.Changed);
         }, report);
     }
 
@@ -337,7 +337,7 @@ internal sealed class InspectTools
                 others++;
 
         return "Snapshot of \"" + name + "\" saved (" + blocks.Count + " blocks)" + (replaced ? ", replacing the older one" : string.Empty) +
-            (others > 0 ? ". Warning: " + others + " other grid(s) nearby share this name; rename the grid to keep snapshots apart" : string.Empty);
+            (others > 0 ? ". Warning: " + others + (others == 1 ? " other grid nearby shares this name" : " other grids nearby share this name") + "; rename the grid to keep snapshots apart" : string.Empty);
     }
 
     public string ToggleSnapshotDiff() => _overlays.Toggle(() =>
@@ -378,7 +378,7 @@ internal sealed class InspectTools
             {
                 object definition = BlockInfo.DefinitionOf(block);
                 blocks++;
-                types.Add((BlockInfo.NameOf(block), 1));
+                types.Add((BlockInfo.TypeName(block), 1));
                 pcu += (long)Rf.Num(Rf.Get(definition, "PCU"));
                 definitionMass += Rf.Num(Rf.Get(definition, "Mass"));
                 components.AddRange(ConstructionOverlay.Items(definition));
@@ -415,7 +415,7 @@ internal sealed class InspectTools
                 if (!BlockInfo.IsFunctional(block))
                     continue; // structure and armour neither make nor use resources
 
-                string name = BlockInfo.NameOf(block);
+                string name = BlockInfo.TypeName(block);
                 Entity entity = BlockInfo.EntityOf(block);
                 List<object> definitions = BlockInfo.Definitions(entity, twins?.Invoke(entity));
                 object? consumed = Rf.TryGetValue(BlockInfo.Find(definitions, "PowerableBlockDefinition"), "ConsumedResource");
@@ -490,6 +490,18 @@ internal sealed class InspectTools
 
     // ---- Preflight ----
 
+    /// <summary>The resource report without its heading, one left-aligned line each.</summary>
+    private static string ResourceLines(string report)
+    {
+        string[] lines = report.Split('\n');
+        var kept = new List<string>();
+        for (int i = lines.Length > 1 ? 1 : 0; i < lines.Length; i++)
+            if (lines[i].Trim() is { Length: > 0 } line)
+                kept.Add(line);
+
+        return string.Join(Environment.NewLine, kept);
+    }
+
     /// <summary>Runs every check on the looked-at ship and returns a one-line verdict (the rows are in LastPreflight).</summary>
     public string Preflight()
     {
@@ -547,7 +559,7 @@ internal sealed class InspectTools
         {
             string text = Power(grid.Ship(), out int shortfalls, out bool serverRead);
             rows.Add(new PreflightRow("Resources", serverRead ? shortfalls : null,
-                string.Join(" ", BlockFilter.Words(text.Substring(text.IndexOf(Environment.NewLine, StringComparison.Ordinal) is int line && line > 0 ? line : 0))) + (serverRead ? string.Empty : " (joined game: generators not counted)"), null));
+                ResourceLines(text) + (serverRead ? string.Empty : " (joined game: generators not counted)"), null));
         }
         catch (Exception error)
         {
@@ -564,7 +576,7 @@ internal sealed class InspectTools
         if (LastPalette.Length > 0)
             Run("Paint palette", () => new FindOverlay(grid, FindMode.OffPalette, LastPalette, ResolvePalette(LastPalette)), show: () => Find(grid, FindMode.OffPalette, LastPalette));
         else
-            rows.Add(new PreflightRow("Paint palette", null, "not checked, run an Off-palette find once to choose the palette", null));
+            rows.Add(new PreflightRow("Paint palette", null, "not checked; type your palette in Find blocks (Edit window, Off-palette) once", null));
 
         Run("Rooms", () => new RoomsOverlay(grid), heavy: true);
         LastPreflight = rows;

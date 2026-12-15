@@ -46,6 +46,9 @@ public static class FnsTokens
     /// <summary>Hints (TextPrimary at 70 %).</summary>
     public const string TextSecondary = "#B3C4D6E2";
 
+    /// <summary>Typed text in a text box: clearly brighter than the example text (the theme's own colours are nearly equal).</summary>
+    public const string InputText = "#FFFFFF";
+
     /// <summary>The FNS accent (OPC Orange): the 2 px rule under a title, nothing else.</summary>
     public const string Accent = "#B54617";
 

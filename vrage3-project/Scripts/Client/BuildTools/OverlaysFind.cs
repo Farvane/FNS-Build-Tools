@@ -26,6 +26,11 @@ internal sealed class FindOverlay : Overlay
 
     public override string Name => "Find blocks";
 
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Cyan, "Matches"),
+    };
+
     /// <summary>Every match of the last computation (for repaint and the naming selection).</summary>
     public List<(GridRef Grid, object Block)> Matched { get; } = new List<(GridRef, object)>();
 
@@ -65,7 +70,7 @@ internal sealed class FindOverlay : Overlay
 
                 matched.Add(block);
                 Matched.Add((grid, block));
-                types.Add(name);
+                types.Add(BlockInfo.TypeName(block));
                 if (frame.Boxes.Count < MaxOutlines || BlockInfo.HasModel(block))
                     frame.Mark(grid, block, Palette.Cyan);
             }
@@ -75,7 +80,7 @@ internal sealed class FindOverlay : Overlay
         string what = _mode == FindMode.Type ? "type \"" + _query + "\""
             : _mode == FindMode.Name ? "name \"" + _query + "\""
             : _mode == FindMode.Colour ? "paint " + (_palette.Count > 0 ? BlockFilter.Hex(_palette[0]) : "?")
-            : "paint off the palette (" + _palette.Count + " colours)";
+            : "paint not on the palette (" + _palette.Count + (_palette.Count == 1 ? " color)" : " colors)");
         frame.Issues = _mode == FindMode.OffPalette ? matched.Count : null;
         frame.Summary = what + ": " + BlockFilter.Summarize(types) + (unpainted > 0 && byPaint ? "; " + unpainted + " unpainted blocks skipped" : string.Empty);
         return frame;
@@ -95,7 +100,15 @@ internal sealed class SnapshotOverlay : Overlay
     public SnapshotOverlay(GridRef root, SnapshotFile snapshot)
         : base(root) => _snapshot = snapshot;
 
-    public override string Name => "Snapshot diff";
+    public override string Name => "Changes since snapshot";
+
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Green, "Added"),
+        (Palette.Red, "Removed"),
+        (Palette.Yellow, "Replaced or turned"),
+        (Palette.Cyan, "Repainted"),
+    };
 
     public override bool IncludeGroup => false;
 

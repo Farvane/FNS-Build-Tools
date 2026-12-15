@@ -23,6 +23,12 @@ internal sealed class ConstructionOverlay : Overlay
 
     public override string Name => "Construction view";
 
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Yellow, "Not finished"),
+        (Palette.Red, "Damaged"),
+    };
+
     public override OverlayFrame Compute(List<GridRef> grids)
     {
         var flagged = new HashSet<object>(ReferenceEqualityComparer.Instance);
@@ -115,6 +121,13 @@ internal sealed class ExhaustOverlay : Overlay
 
     public override string Name => "Exhaust check";
 
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Green, "Flame is clear"),
+        (Palette.Orange, "Flame passes through your blocks"),
+        (Palette.Red, "Blocks in a flame"),
+    };
+
     public override OverlayFrame Compute(List<GridRef> grids)
     {
         Type thrusterType = Rf.TypeOf("Keen.Game2.Simulation.WorldObjects.CubeBlocks.Movement.ThrusterComponent", BtGame.Sim);
@@ -175,7 +188,7 @@ internal sealed class ExhaustOverlay : Overlay
 
         frame.Issues = blocked;
         frame.Summary = thrusters == 0 ? "no thrusters"
-            : (blocked == 0 ? thrusters + " thrusters, every flame clear of your blocks"
+            : (blocked == 0 ? thrusters + (thrusters == 1 ? " thruster, its flame is clear of your blocks" : " thrusters, every flame clear of your blocks")
                 : blocked + " of " + thrusters + " thrusters fire through " + hit.Count + " of your blocks (red; flame volumes orange). Flames do not damage blocks in SE2, but they clip through them")
               + (unknown > 0 ? "; " + unknown + " without a flame length" : string.Empty);
         return frame;
@@ -200,6 +213,14 @@ internal sealed class TurretOverlay : Overlay
     }
 
     public override string Name => "Turret arcs";
+
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Green, "Turret with a clear view"),
+        (Palette.Orange, "Turret your hull gets in the way of"),
+        (Palette.Red, "Shots your own hull blocks"),
+        (Palette.Magenta, "Directions no turret covers"),
+    };
 
     public override bool IncludeGroup => false;
 

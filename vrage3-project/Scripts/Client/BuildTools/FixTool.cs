@@ -107,6 +107,13 @@ internal sealed class FixPlanOverlay : Overlay
 
     public override string Name => "Fix asymmetry plan";
 
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Cyan, "Block to place"),
+        (Palette.Magenta, "Left/right partner to place"),
+        (Palette.Red, "Skipped: no room or two mirrors disagree"),
+    };
+
     public override bool IncludeGroup => false;
 
     public List<MirrorPlacement> Plan { get; } = new List<MirrorPlacement>();
@@ -147,7 +154,7 @@ internal sealed class FixPlanOverlay : Overlay
 
             if (!IsEmpty(empty, placement.Box))
             {
-                problems.Add(placement.Name + " at " + placement.Box.MinX + ", " + placement.Box.MinY + ", " + placement.Box.MinZ + ": space partly taken");
+                problems.Add(ShownName(placement.Name) + " at " + placement.Box.MinX + ", " + placement.Box.MinY + ", " + placement.Box.MinZ + ": space partly taken");
                 frame.Boxes.Add((grid, placement.Box, Palette.Red, 2f));
                 continue;
             }
@@ -165,7 +172,7 @@ internal sealed class FixPlanOverlay : Overlay
                 continue;
             }
 
-            problems.Add(p.Name + ": overlaps another planned block");
+            problems.Add(ShownName(p.Name) + ": overlaps another planned block");
             frame.Boxes.Add((grid, p.Box, Palette.Red, 2f));
         }
 
@@ -183,7 +190,7 @@ internal sealed class FixPlanOverlay : Overlay
                 continue;
 
             swaps++;
-            frame.Label(grid, p.Box, p.SourceName + " → " + p.Name + " (mirror axis " + "XYZ"[swap.Axis] + (swap.Guessed ? ", guessed" : string.Empty) + ")", Palette.Magenta);
+            frame.Label(grid, p.Box, ShownName(p.SourceName) + " → " + ShownName(p.Name) + " (mirror axis " + "XYZ"[swap.Axis] + (swap.Guessed ? ", guessed" : string.Empty) + ")", Palette.Magenta);
         }
 
         frame.Summary = Plan.Count == 0 && problems.Count == 0
@@ -191,9 +198,11 @@ internal sealed class FixPlanOverlay : Overlay
             : Plan.Count + " block" + (Plan.Count == 1 ? string.Empty : "s") + " to place" +
               (swaps > 0 ? " (" + swaps + " left/right swap" + (swaps == 1 ? string.Empty : "s") + ", magenta)" : string.Empty) +
               (problems.Count > 0 ? "; " + problems.Count + " skipped (red): " + string.Join("; ", problems.Distinct().Take(3)) : string.Empty) +
-              (Plan.Count > 0 ? ". Apply fix to place them" : string.Empty);
+              (Plan.Count > 0 ? ". To place them: radial, Edit, Fix asymmetry: place" : string.Empty);
         return frame;
     }
+
+    private static string ShownName(string name) => BlockCatalog.Session.Shown(BlockCatalog.Session.Definition(name)) ?? name;
 
     private static bool IsEmpty(Func<int, int, int, bool> empty, CellBox box)
     {
@@ -304,7 +313,7 @@ internal sealed class FixTool
         ServerJob.Post(replication, job, "Undo fix", () =>
         {
             _last = null;
-            return "Removed " + job.Changed + " block(s) the fix placed";
+            return "Removed " + BtUi.Blocks(job.Changed) + " the fix placed";
         }, report);
     }
 

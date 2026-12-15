@@ -42,7 +42,7 @@ internal static class SymmetryTools
         foreach (int axis in axes)
             grid.SetPlane(axis, spans.Get(axis).PlaneDistance);
 
-        return "Symmetry set to CoG on " + Names(axes) + ". Turn on symmetry mode in the block placer to see the planes.";
+        return "Symmetry set to the grid center on " + Names(axes) + ". Turn on symmetry mode in the block placer to see the planes.";
     }
 
     /// <summary>
@@ -74,7 +74,7 @@ internal static class SymmetryTools
         foreach (int axis in axes)
             grid.SetPlane(axis, spans.Get(axis).PlaneDistance);
 
-        return string.Format(CultureInfo.InvariantCulture, "Symmetry set to CoR on {0}. Room {1:0.00} × {2:0.00} × {3:0.00} m",
+        return string.Format(CultureInfo.InvariantCulture, "Symmetry set to the room center on {0}. Room {1:0.00} × {2:0.00} × {3:0.00} m",
             Names(axes), room.X.Meters, room.Y.Meters, room.Z.Meters);
     }
 

@@ -53,9 +53,12 @@ internal static class ThrustTool
 
         Vector3 com = mass.CenterOfMass;
         IReadOnlyList<ThrustGroup> groups = ThrustBalance.Compute(thrusters, (com.X, com.Y, com.Z), axes, names);
-        var lines = new List<string> { "Thrust balance (rated thrust, this grid only; directions as the game assigns them):" };
+        var lines = new List<string>();
         foreach (ThrustGroup group in groups)
-            lines.Add("  " + ThrustBalance.Describe(group));
+        {
+            lines.Add(group.Direction + ": " + ThrustBalance.Force(group.ForceNewtons) + " from " + group.Count + " thruster" + (group.Count == 1 ? string.Empty : "s") +
+                (group.OffsetMeters < 0.05 ? ", balanced" : string.Format(System.Globalization.CultureInfo.InvariantCulture, ", pushes {0:0.00} m beside the center of mass, so the ship turns", group.OffsetMeters)));
+        }
 
         return string.Join(Environment.NewLine, lines);
     }

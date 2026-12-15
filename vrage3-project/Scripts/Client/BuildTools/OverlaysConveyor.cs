@@ -233,6 +233,15 @@ internal sealed class ConveyorOverlay : Overlay
 
     public override string Name => "Conveyor view";
 
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Network(0), "Each color is one network, blue is the largest"),
+        (Palette.Red, "Connected to nothing, or ports that touch but do not link"),
+        (Palette.Yellow, "Links once it is finished"),
+        (Palette.Orange, "Ports almost line up"),
+        (Palette.Grey, "Open tube end"),
+    };
+
     public override OverlayFrame Compute(List<GridRef> grids)
     {
         List<ConveyorGrid> scans = ConveyorScan.Scan(grids);
@@ -307,6 +316,13 @@ internal sealed class TraceOverlay : Overlay
 
     public override string Name => "Conveyor trace";
 
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Green, "Start (A)"),
+        (Palette.Magenta, "End (B)"),
+        (Palette.Yellow, "The route between them"),
+    };
+
     public override OverlayFrame Compute(List<GridRef> grids)
     {
         if (Rf.TryGetValue(_a, "IsDestroyed") is true || Rf.TryGetValue(_b, "IsDestroyed") is true)
@@ -321,7 +337,7 @@ internal sealed class TraceOverlay : Overlay
         Label(frame, scanB?.Grid ?? Root, _b, "B", Palette.Magenta);
         if (scanA == null || scanB == null)
         {
-            frame.Summary = (scanA == null ? "A (" + BlockInfo.NameOf(_a) + ")" : "B (" + BlockInfo.NameOf(_b) + ")") + " has no conveyor ports";
+            frame.Summary = (scanA == null ? "A (" + BlockInfo.TypeName(_a) + ")" : "B (" + BlockInfo.TypeName(_b) + ")") + " has no conveyor ports";
             return frame;
         }
 
@@ -338,7 +354,7 @@ internal sealed class TraceOverlay : Overlay
                     keep.Add(block);
                     frame.Highlights.Add((block, Palette.Yellow, false));
                     if (i > 0 && i < route.Count - 1)
-                        via.Add(BlockInfo.NameOf(block));
+                        via.Add(BlockInfo.TypeName(block));
                 }
 
                 frame.Summary = "route of " + route.Count + " blocks from A to B" + (via.Count > 0 ? " via " + BlockFilter.Types(via) : string.Empty);
@@ -387,6 +403,6 @@ internal sealed class TraceOverlay : Overlay
     {
         CellBox box = BlockInfo.Box(block);
         frame.Boxes.Add((grid, box, color, 3f));
-        frame.Label(grid, box, text + ": " + BlockInfo.NameOf(block), color);
+        frame.Label(grid, box, text + ": " + BlockInfo.TypeName(block), color);
     }
 }

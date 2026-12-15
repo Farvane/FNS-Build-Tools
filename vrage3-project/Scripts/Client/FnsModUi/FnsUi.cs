@@ -26,7 +26,7 @@ public sealed class FnsUi
     public static readonly FnsUi Session = new FnsUi();
 
     /// <summary>Kit version; mod_ui_kit records it in the mod's copy.</summary>
-    public const string KitVersion = "0.2.0";
+    public const string KitVersion = "0.3.0";
 
     private const int MaxOnceKeys = 256;
 

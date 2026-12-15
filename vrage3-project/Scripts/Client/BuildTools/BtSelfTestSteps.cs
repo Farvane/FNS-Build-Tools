@@ -161,8 +161,9 @@ internal sealed class BtSelfTestSteps
         add("inspect-screens", () =>
         {
             _app.InspectScreens!.OpenInspect();
+            _app.InspectScreens.OpenEdit();
             _app.InspectScreens.OpenNaming();
-        }, () => Fns.ModUi.FnsUi.Session.AnyOpen ? BtSelfTest.CloseAll("Inspect and Naming opened and closed") : "FAIL no screen open", 5);
+        }, () => Fns.ModUi.FnsUi.Session.AnyOpen ? BtSelfTest.CloseAll("Inspect, Edit and Naming opened and closed") : "FAIL no screen open", 5);
     }
 
     /// <summary>Shows an overlay, checks its frame and that it drew or changed something when it says so, then restores.</summary>
@@ -186,6 +187,9 @@ internal sealed class BtSelfTestSteps
         {
             if (shown == null || shown.StartsWith("SKIP ", StringComparison.Ordinal))
                 return shown;
+
+            if (!_app.Legend.Attached)
+                return null; // the color key follows within a quarter second
 
             (int models, int sectors, int highlights) = _app.Overlays.Applied;
             string text = shown + " [" + models + " models, " + sectors + " sectors, " + highlights + " highlights, " + _app.Overlays.Drawings + " drawings]";
@@ -290,7 +294,7 @@ internal sealed class BtSelfTestSteps
             // Undo takes back the snap: the blocks the first repaint coloured are blue again.
             _app.Overlays.Stop();
             return !report.StartsWith("Put back", StringComparison.Ordinal) ? "FAIL " + report
-                : Painted((0x35, 0x84, 0xC4)) > 0 ? report + " (first repaint's colour is back)" : null;
+                : Painted((0x35, 0x84, 0xC4)) > 0 ? report + " (first repaint's color is back)" : null;
         }, 15);
     }
 

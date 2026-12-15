@@ -192,6 +192,12 @@ internal sealed class Rf
             case float f: return f;
             case int i: return i;
             case long l: return l;
+            case byte b: return b;
+            case sbyte sb: return sb;
+            case short s: return s;
+            case ushort us: return us;
+            case uint u: return u;
+            case ulong ul: return ul;
         }
 
         Type type = value.GetType();

@@ -99,6 +99,9 @@ internal abstract class Overlay
     /// </summary>
     public virtual bool RecomputeOnChange => true;
 
+    /// <summary>What the colors mean, shown on screen while the view is on.</summary>
+    public abstract List<(ColorSRGB Color, string Text)> Legend { get; }
+
     /// <summary>Called four times a second before change detection; may set <see cref="Dirty"/>.</summary>
     public virtual void Poll()
     {
@@ -132,6 +135,10 @@ internal sealed class Overlays
     public string Summary => Current is { } overlay && _frame != null
         ? overlay.Name + (Stale ? " (out of date: blocks changed; press Refresh)" : overlay.RecomputeOnChange ? " (live)" : string.Empty) + ": " + _frame.Summary
         : string.Empty;
+
+    /// <summary>What the running view found, as a sentence.</summary>
+    public string Finding => _frame == null || _frame.Summary.Length == 0 ? string.Empty
+        : char.ToUpperInvariant(_frame.Summary[0]) + _frame.Summary.Substring(1) + (Stale ? ". Blocks changed since: press Refresh in the Inspect window" : string.Empty);
 
     /// <summary>Outlines, lines and labels in the running frame (self-test).</summary>
     public int Drawings => _frame == null ? 0 : _frame.Boxes.Count + _frame.Lines.Count + _frame.Texts.Count;

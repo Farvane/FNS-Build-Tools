@@ -26,6 +26,11 @@ internal sealed class SectionOverlay : Overlay
 
     public override string Name => "Section view";
 
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Cyan, "Where the ship is cut. Adjust it: radial, Inspect, Section view"),
+    };
+
     public override bool IncludeGroup => false;
 
     public void Flip() => _cut = _cut.Flipped();
@@ -61,7 +66,7 @@ internal sealed class SectionOverlay : Overlay
                 return cut.BlockLook(b.MinX, b.MinY, b.MinZ, b.MaxX, b.MaxY, b.MaxZ);
             },
             SectorLook = r => cut.SectorLook(r.Min.X, r.Min.Y, r.Min.Z, r.Max.X, r.Max.Y, r.Max.Z),
-            Summary = cut.Describe() + ". Armour in 8 m sectors: wholly cut sectors hidden, crossed ones ghosted",
+            Summary = cut.Describe() + ". Armor is cut in 8 m pieces, so some shows as see-through",
         };
         GridSpans spans = grid.Bounds();
         DrawPlane(frame, grid, spans, cut.Axis, cut.Boundary);
@@ -148,6 +153,14 @@ internal sealed class AsymmetryOverlay : Overlay
     }
 
     public override string Name => "Asymmetry finder";
+
+    public override List<(ColorSRGB Color, string Text)> Legend => new List<(ColorSRGB, string)>
+    {
+        (Palette.Red, "No mirror block"),
+        (Palette.Yellow, "Mirror is a different block"),
+        (Palette.Magenta, "Mirror has different paint"),
+        (Palette.Behind, "Where the mirror block should be"),
+    };
 
     public override bool IncludeGroup => false;
 

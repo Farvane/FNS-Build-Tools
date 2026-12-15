@@ -56,11 +56,15 @@ public static class FnsAvalonia
         return button;
     }
 
+    /// <summary>Enables or disables a control (the theme dims it); say why next to it.</summary>
+    public static void SetEnabled(object control, bool enabled) => FnsReflect.Set(control, "IsEnabled", enabled);
+
     /// <summary>A text box in the body style; <paramref name="hint"/> shows while it is empty.</summary>
     public static object Input(string hint = "", int maxLength = 0, double width = 0)
     {
         object box = Control("Controls.TextBox");
         FnsReflect.Set(box, "FontSize", FnsTokens.BodySize);
+        FnsReflect.Set(box, "Foreground", Brush(FnsTokens.InputText));
         if (hint.Length > 0)
         {
             string property = box.GetType().GetProperty("PlaceholderText") != null ? "PlaceholderText" : "Watermark";

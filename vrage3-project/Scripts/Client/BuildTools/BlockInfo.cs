@@ -45,7 +45,11 @@ internal static class BlockInfo
     /// <summary>The name as the game shows it: an unnamed block's raw name is a localization key.</summary>
     public static string ShownName(object functional) => Rf.TryGetValue(functional, "DisplayName")?.ToString() ?? string.Empty;
 
+    /// <summary>The block type's internal name ("HydrogenThruster250"): for matching and saved files.</summary>
     public static string NameOf(object block) => BlockCatalog.Session.NameOf(block);
+
+    /// <summary>The block type as the game shows it ("Hydrogen Thruster 2.5 m"): for anything the player reads.</summary>
+    public static string TypeName(object block) => BlockCatalog.Session.Shown(Rf.TryGetValue(block, "Definition")) ?? NameOf(block);
 
     // ---- Components and their definitions ----
 
@@ -109,9 +113,13 @@ internal static class BlockInfo
         return null;
     }
 
-    /// <summary>"… : …\SteelPlate_ItemDefinition.def" → "SteelPlate".</summary>
+    /// <summary>"Steel Plate"; without a display name, its file: "… : …\SteelPlate_ItemDefinition.def" → "SteelPlate".</summary>
     public static string ItemName(object? item)
     {
+        string shown = Rf.TryGetValue(item, "DisplayName")?.ToString() ?? string.Empty;
+        if (shown.Trim().Length > 0 && shown.IndexOf('{') < 0)
+            return shown.Trim();
+
         string s = item?.ToString() ?? "?";
         s = s.Substring(s.LastIndexOfAny(new[] { '\\', '/' }) + 1);
         if (s.IndexOf(' ') > 0)
@@ -138,6 +146,7 @@ internal sealed class BlockCatalog
     public static readonly BlockCatalog Session = new BlockCatalog();
 
     private readonly Dictionary<string, (string Name, int Axis, bool Guessed)?> _counterparts = new Dictionary<string, (string, int, bool)?>(StringComparer.Ordinal);
+    private readonly Dictionary<object, string?> _shown = new Dictionary<object, string?>(ReferenceEqualityComparer.Instance);
     private Dictionary<string, PrefabDefinition>? _prefabs;
     private Dictionary<string, object>? _definitions;
     private Dictionary<object, string>? _names;
@@ -153,6 +162,7 @@ internal sealed class BlockCatalog
         _definitions = null;
         _names = null;
         _counterparts.Clear();
+        _shown.Clear();
     }
 
     /// <summary>Names known, for the self-test.</summary>
@@ -185,6 +195,21 @@ internal sealed class BlockCatalog
             return name;
 
         return BlockFilter.BlockName((Rf.TryGetValue(block, "Entity") as Entity)?.DebugName);
+    }
+
+    /// <summary>The type name the game shows for a block definition, or null when it has none.</summary>
+    public string? Shown(object? definition)
+    {
+        if (definition == null)
+            return null;
+
+        if (!_shown.TryGetValue(definition, out string? text))
+        {
+            text = Rf.TryGetValue(definition, "LocalizableBlockTypeDisplayName")?.ToString();
+            _shown[definition] = text = string.IsNullOrWhiteSpace(text) || text!.IndexOf('{') >= 0 ? null : text.Trim();
+        }
+
+        return text;
     }
 
     /// <summary>The definition expected in a block's mirror: its counterpart's, or null for its own.</summary>

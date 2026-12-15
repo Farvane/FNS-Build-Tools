@@ -131,7 +131,7 @@ internal sealed class BlockerTool
 
             Func<Vector3I, object?> at = grid.BlockAtTest();
             foreach (PlacementConflict<object> conflict in PlacementBlockers.Find<object>(footprint, (x, y, z) => at(new Vector3I(x, y, z)), MaxCells, out truncated))
-                hits.Add(new Mark(grid, conflict.Occupant, conflict.Cells, BlockInfo.NameOf(conflict.Occupant)));
+                hits.Add(new Mark(grid, conflict.Occupant, conflict.Cells, BlockInfo.TypeName(conflict.Occupant)));
 
             cells = hits.Count > 0;
         }
@@ -157,7 +157,7 @@ internal sealed class BlockerTool
                         return;
                     }
 
-                    hits.Add(new Mark(hitGrid, block, null, BlockInfo.NameOf(block) + (moving ? MovingPart : string.Empty)));
+                    hits.Add(new Mark(hitGrid, block, null, BlockInfo.TypeName(block) + (moving ? MovingPart : string.Empty)));
                 });
                 collision |= hits.Count > before;
             }
@@ -178,7 +178,7 @@ internal sealed class BlockerTool
         if (unknown)
             reasons.Add("something else is in the way");
 
-        Summary = PlacementBlockers.Summary(hits.Select(h => BlockInfo.NameOf(h.Block)).ToList(), reasons, truncated);
+        Summary = PlacementBlockers.Summary(hits.Select(h => BlockInfo.TypeName(h.Block)).ToList(), reasons, truncated);
         _note = hits.Count == 0 ? "Blocked: " + Summary : reasons.Count > 0 ? "Also: " + string.Join("; ", reasons) : null;
         _noteAt = snapped.Position;
         _noteUntil = DateTime.UtcNow + TimeSpan.FromSeconds(8);

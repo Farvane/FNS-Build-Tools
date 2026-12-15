@@ -78,6 +78,10 @@ internal sealed class NamingTool
 
     public void SetKey(FnsChord? key) => _key = key;
 
+    public bool HasKey => _key != null;
+
+    public string KeyText => _key?.Text ?? "off";
+
     public void Reset()
     {
         Selecting = false;
@@ -92,7 +96,7 @@ internal sealed class NamingTool
             throw new InvalidOperationException("Selection mode needs a key: set one in Settings (Naming selection key), or use Select aimed block on the radial");
 
         Selecting = !Selecting;
-        return !Selecting ? "Selection mode off, " + _selected.Count + " block(s) selected"
+        return !Selecting ? "Selection mode off, " + BtUi.Blocks(_selected.Count) + " selected"
             : "Selection mode on: aim at a functional block and press " + _key!.Text + " to add or remove it";
     }
 
@@ -101,7 +105,7 @@ internal sealed class NamingTool
     {
         (GridRef grid, object block) = BtGame.AimedBlock();
         if (!BlockInfo.IsFunctional(block))
-            throw new InvalidOperationException(BlockInfo.NameOf(block) + " has no name of its own (only functional blocks do)");
+            throw new InvalidOperationException(BlockInfo.TypeName(block) + " has no name of its own (only functional blocks do)");
 
         for (int i = 0; i < _selected.Count; i++)
         {
@@ -140,7 +144,7 @@ internal sealed class NamingTool
         if (functional == 0)
             throw new InvalidOperationException("No functional blocks among the matches (only those can be named)");
 
-        return added + " block(s) added to the naming selection. Open the naming window to name them";
+        return BtUi.Blocks(added) + " added to the naming selection. Open the naming window to name them";
     }
 
     public string Clear()
@@ -186,7 +190,7 @@ internal sealed class NamingTool
         {
             Selecting = false;
             Clear();
-            return "Renamed " + job.Changed + " of " + names.Count + " block(s)";
+            return "Renamed " + job.Changed + " of " + BtUi.Blocks(names.Count);
         }, report);
     }
 
@@ -211,7 +215,7 @@ internal sealed class NamingTool
     }
 
     private static string CurrentName(object block) =>
-        BlockInfo.ShownName(block) is { } name && !string.IsNullOrWhiteSpace(name) && name[0] != '{' ? name : BlockInfo.NameOf(block);
+        BlockInfo.ShownName(block) is { } name && !string.IsNullOrWhiteSpace(name) && name[0] != '{' ? name : BlockInfo.TypeName(block);
 
     // ---- Control Panel ----
 
