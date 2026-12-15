@@ -215,15 +215,18 @@ internal sealed class BlockerTool
         return floating ? 0 : null;
     }
 
-    /// <summary>False while a game screen (inventory, build menu, terminal) takes the clicks.</summary>
-    private static bool PlacerHasInput(FnsUi ui, object placer)
+    /// <summary>
+    /// False while a game screen (inventory, build menu, terminal) takes the clicks: those need general UI input, the HUD
+    /// does not. AllowsInputBelowUI does not tell them apart (false on the HUD too, 4.1.1.97).
+    /// </summary>
+    public static bool PlacerHasInput(FnsUi ui, object placer)
     {
         if (Rf.TryGetValue(placer, "Controller") == null)
             return false;
 
         object? shared = ui.SharedUi();
         object? top = shared == null ? null : FnsReflect.Call(shared, "TryGetTopScreen");
-        return Rf.TryGetValue(Rf.TryGetValue(top, "DataContext"), "AllowsInputBelowUI") is not false;
+        return Rf.TryGetValue(Rf.TryGetValue(top, "DataContext"), "NeedsGeneralUIInput") is not true;
     }
 
     private static IInputDevice Mouse()

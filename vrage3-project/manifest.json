@@ -1,6 +1,6 @@
 {
   "format": "FNS-VRAGE3-source-snapshot-v1",
-  "status": "v1.1.0 (full plugin parity), self-test 46/46 in SE2 4.1.1.97 on 2026-12-15, not uploaded; Workshop item 3856152913 (Private) holds v1.0.0",
+  "status": "v1.1.0 (full plugin parity), vanilla self-test 45 pass / 0 fail / 1 skip in SE2 4.1.1.97 on 2026-12-15, not uploaded; Workshop item 3856152913 holds v1.0.0",
   "source_archive": "source-assets.zip",
   "excluded": [
     "ModProject.modhub-metadata (local/Workshop metadata)"
@@ -37,8 +37,8 @@
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BlockerTool.cs": {
-      "bytes": 21110,
-      "sha256": "5bf08add91030511049e8635ad2eff8ec4b185ac6ffd96d7d549224240ea9a87",
+      "bytes": 21260,
+      "sha256": "32183d5ad2d052b2045fc6d291c30194d2af17c9077f9de83dc81f1a52114bad",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BlockInfo.cs": {
@@ -72,8 +72,8 @@
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BtSelfTestSteps.cs": {
-      "bytes": 15354,
-      "sha256": "24303fd719e0b71a6c08c6438aa89b2056973833f917d94ab5da06e52a57362b",
+      "bytes": 15533,
+      "sha256": "251ebd1e094310a7e88f50be4dcedf1dbccc786cc73d9d7924faadf159e0b292",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BtSettings.cs": {

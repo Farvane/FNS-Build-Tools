@@ -10,8 +10,8 @@ Written for: FNS developers maintaining the scripted vanilla version of Build To
 | `DrawBlockPlacement` postfixes (measure, asymmetry and overlay outlines) | `Ui3dDraw`: a mod job group `[After(typeof(RenderSubmissionBegin))]` draws while `UI3DSessionComponent._readyForDrawing` is true. Measured in 4.1.1.97: inside the window on every frame (1027 of 1027); the kit tick and a job before RenderSubmissionBegin never are | Tested; outlines now also show with empty hands |
 | `ConvertGridToDynamicWhenNotAnchoredComponent` prefixes (keep frozen grids static) | Re-freeze watcher: once a second a frozen grid that turned dynamic is frozen again through the same rule-checked server job | Freeze and release tested; the re-freeze path is not |
 | `ControlPanelViewModel.HandleControlPanelSelectionChanged` (naming from the Control Panel) | `NamingTool` reads the open terminal's view models twice a second and resolves the selected rows' secure ids on the server while the panel is open | Tested: terminal opened by script, two rows selected, renamed after closing it, names read back |
-| `UseAction.InteractPrimaryStart` (keeps F from using the block while selecting) | Cannot be patched. Selection mode has its own key instead (Settings, default Insert, read only while the mode is on), plus **Select aimed block** on the radial | Select aimed block tested; the key press itself is not |
-| Block placer `Build` prefix (placement blocker marks) | `BlockerTool` watches the left mouse button and reads the placer's own validation result (`Validation.CanPlace`); a gamepad or rebound place control is not seen | The check is tested; a real mouse click is not |
+| `UseAction.InteractPrimaryStart` (keeps F from using the block while selecting) | Cannot be patched. Selection mode has its own key instead (Settings, default Insert, read only while the mode is on), plus **Select aimed block** on the radial | Tested in vanilla with key presses fed into the game's input: ignored with the mode off, adds and removes the aimed block with it on |
+| Block placer `Build` prefix (placement blocker marks) | `BlockerTool` watches the left mouse button and reads the placer's own validation result (`Validation.CanPlace`); a gamepad or rebound place control is not seen | Tested in vanilla with clicks fed into the game's input: refused spots marked, 6 successful placements unmarked, clicks in the terminal ignored |
 
 Server-side checks (Home Grid, Return, views, Freeze) are the plugin's `ServerRules` (Creative, Owner, NotOthers) run
 on the in-process server thread through `InProcessReplicationSessionComponent.PostInvoke`, by reflection
@@ -90,6 +90,19 @@ Bug found in v1.0.0 and fixed: the block placer sits on a tool entity below the 
 always used the crosshair's grid, even with a block equipped. The crosshair still comes first; the placer's current grid is
 the fallback. The plugin's last fallback (the grid looked at earlier) is left out on purpose.
 
+### v1.1.0 in vanilla SE2, no Pulsar (2026-12-15, .NET 9, `-loadScripts`, FNS's private se-mcp for live access)
+
+**45 pass, 0 fail, 1 skip** (the Studio Lighting link: that mod was not mounted). The turret, left/right window, collision
+blocker, Control Panel, NPC-owner and survival checks above were repeated with the same results.
+
+Key presses and clicks fed into the game's input (`InputDeviceManager.OnBeforeProcessInput`) found a bug the direct checks
+had missed: every real click was ignored by the blocker marks, because the HUD screen also reports
+`AllowsInputBelowUI = false`. The check now uses `NeedsGeneralUIInput` (false on the HUD, true in menus), and the self-test
+fails if clicks would be ignored.
+
+Open: Esc held for several frames closes the radial and then also opens the game's pause menu (UI kit, `CloseOnEscape` acts
+on key down). Seen with simulated input only.
+
 ### v1.0.0 (2026-12-14)
 
 SE2 4.1.1.97, Pulsar launch with `-loadScripts`, fresh empty world plus a spawned 10-block dynamic ship:
@@ -113,7 +126,7 @@ radial with a block equipped. The game log stayed clean.
 ## Not tested
 
 Multiplayer, conveyor networks across subgrids, the Freeze re-freeze path, Home Grid with subgrids, UI scaling, gamepad.
-New in v1.1.0: the selection key and the blocker marks with real key and mouse input, moving-part blockers (doors,
+New in v1.1.0: moving-part blockers (doors,
 rotors), ships over 5,000 blocks, safe zones, and the Control Panel read on a ship with many blocks.
 
 ## Owner playtest checklist (mod v1.0.0)

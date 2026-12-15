@@ -143,6 +143,9 @@ internal sealed class BtSelfTestSteps
             if (placer == null)
                 return "SKIP no block equipped";
 
+            if (!BlockerTool.PlacerHasInput(Fns.ModUi.FnsUi.Session, placer))
+                return "FAIL a click would be ignored: the placer does not seem to have the input";
+
             string toggled = _app.Blockers.Toggle();
             string found = _app.Blockers.CheckNow(placer);
             bool collisionOff = _app.Blockers.CollisionOff;
