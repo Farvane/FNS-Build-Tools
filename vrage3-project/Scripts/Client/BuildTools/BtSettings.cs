@@ -15,10 +15,22 @@ internal sealed class BtSettings
     /// <summary>The tool's one default chord (FNS-Dev-MCP docs/UI_STANDARDS.md registry).</summary>
     public const string DefaultHotkey = "Ctrl+Alt+F3";
 
+    /// <summary>
+    /// Adds or removes the aimed block while naming selection mode is on; does nothing otherwise. An owner-approved
+    /// exception (2026-12-15) to UI_STANDARDS section 5, which leaves further keys unbound by default.
+    /// </summary>
+    public const string DefaultSelectKey = "Insert";
+
     public const int MaxPresetNameLength = 40;
 
     /// <summary>Opens the radial; "" turns it off.</summary>
     public string Hotkey { get; set; } = DefaultHotkey;
+
+    /// <summary>Naming selection mode's key; "" turns it off.</summary>
+    public string SelectKey { get; set; } = DefaultSelectKey;
+
+    /// <summary>The last off-palette find's palette (a preset name or #RRGGBB list), for preflight and snap.</summary>
+    public string LastPalette { get; set; } = string.Empty;
 
     /// <summary>Overlays: opacity of ghosted blocks, 0 (hidden) to 1 (solid).</summary>
     public float GhostOpacity { get; set; } = 0.25f;
@@ -51,6 +63,12 @@ internal sealed class BtSettings
 
         if (MiniJson.Member(root, "Hotkey") is string hotkey)
             s.Hotkey = hotkey.Trim();
+
+        if (MiniJson.Member(root, "SelectKey") is string selectKey)
+            s.SelectKey = selectKey.Trim();
+
+        if (MiniJson.Member(root, "LastPalette") is string palette)
+            s.LastPalette = palette.Trim();
 
         if (MiniJson.Member(root, "GhostOpacity") is double ghost && double.IsFinite(ghost))
             s.GhostOpacity = (float)Math.Clamp(ghost, 0, 1);
@@ -91,6 +109,8 @@ internal sealed class BtSettings
         var w = new MiniJsonWriter();
         w.Begin();
         w.String("Hotkey", Hotkey);
+        w.String("SelectKey", SelectKey);
+        w.String("LastPalette", LastPalette);
         w.Number("GhostOpacity", GhostOpacity);
         w.Bool("HomeClearanceCheck", HomeClearanceCheck);
         w.Name("PlanePresets");
@@ -121,6 +141,8 @@ internal sealed class BtSettings
         var copy = new BtSettings
         {
             Hotkey = Hotkey,
+            SelectKey = SelectKey,
+            LastPalette = LastPalette,
             GhostOpacity = GhostOpacity,
             HomeClearanceCheck = HomeClearanceCheck,
             DebugLogging = DebugLogging,

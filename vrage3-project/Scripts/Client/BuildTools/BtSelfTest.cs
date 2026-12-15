@@ -233,13 +233,13 @@ internal sealed class BtSelfTest
             }
         });
 
-        Add("section", () => _reported = _app.Overlays.ToggleSection(), () =>
+        Add("section", () => _reported = _app.Inspect.ToggleSection(), () =>
         {
             (int models, int sectors, int _) = _app.Overlays.Applied;
             string summary = _reported + " [" + models + " models, " + sectors + " armour sectors changed]";
-            _app.Overlays.FlipSection();
-            _app.Overlays.ToggleSlab();
-            _app.Overlays.NudgeSection(1);
+            _app.Inspect.Section(x => x.Flip());
+            _app.Inspect.Section(x => x.ToggleSlab());
+            _app.Inspect.Section(x => x.Move(1));
             _app.Overlays.Stop();
             (int afterModels, int afterSectors, int _) = _app.Overlays.Applied;
             return afterModels == 0 && afterSectors == 0 ? summary + "; flip/slab/move ok; restored" : "FAIL not restored";
@@ -253,17 +253,20 @@ internal sealed class BtSelfTest
             if (_grid!.Planes()[0] == null)
                 return null;
 
-            string result = _app.Overlays.ToggleAsymmetry();
+            string result = _app.Inspect.ToggleAsymmetry();
             _app.Overlays.Stop();
             return result;
         }, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(1));
 
-        Add("conveyor", () => _reported = _app.Overlays.ToggleConveyor(), () =>
+        Add("conveyor", () => _reported = _app.Inspect.ToggleConveyor(), () =>
         {
             (int models, int sectors, int highlights) = _app.Overlays.Applied;
             _app.Overlays.Stop();
             return _reported + " [" + models + " ghosted, " + sectors + " sectors, " + highlights + " highlights]";
         }, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(1));
+
+        new BtSelfTestSteps(_app, () => _grid ?? throw new InvalidOperationException("no target grid"))
+            .AddTo((name, begin, check, timeout) => Add(name, begin, check, TimeSpan.FromSeconds(timeout), TimeSpan.FromMilliseconds(700)));
 
         AddLater("freeze", report => _app.Freeze.Toggle(report), TimeSpan.FromSeconds(8));
         AddLater("unfreeze-all", report =>
@@ -347,6 +350,13 @@ internal sealed class BtSelfTest
                 || _reported.IndexOf("rejected", StringComparison.Ordinal) >= 0 || _reported.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0;
             return (refused ? "answered with a refusal: " : string.Empty) + _reported;
         }, timeout, TimeSpan.FromMilliseconds(200));
+
+    /// <summary>Closes every kit window and passes <paramref name="result"/> through.</summary>
+    internal static string CloseAll(string result)
+    {
+        CloseAll();
+        return result;
+    }
 
     private static void CloseAll()
     {

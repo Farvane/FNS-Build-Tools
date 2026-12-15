@@ -95,6 +95,11 @@ internal sealed class BtScreens
             FnsAvalonia.Add(screen.Body, FnsAvalonia.Row(Label("Hotkey (opens the radial)", 250), hotkey,
                 FnsAvalonia.Button("Save hotkey", () => Run(screen, () => _app.SetHotkey(FnsAvalonia.TextOf(hotkey))))));
 
+            object selectKey = FnsAvalonia.Input("off", 40, 220);
+            FnsAvalonia.SetText(selectKey, _app.Settings.SelectKey);
+            FnsAvalonia.Add(screen.Body, FnsAvalonia.Row(Label("Naming selection key", 250), selectKey,
+                FnsAvalonia.Button("Save key", () => Run(screen, () => _app.SetSelectKey(FnsAvalonia.TextOf(selectKey))))));
+
             object opacity = FnsAvalonia.Control("Controls.Slider");
             FnsReflect.Set(opacity, "Minimum", 0.0);
             FnsReflect.Set(opacity, "Maximum", 100.0);
@@ -143,7 +148,7 @@ internal sealed class BtScreens
             // Status already says why there is no target.
         }
 
-        if (_app.Overlays.Current != OverlayKind.None)
+        if (_app.Overlays.Current != null)
             text += Environment.NewLine + Environment.NewLine + "Overlay: " + _app.Overlays.Summary;
 
         return text;
@@ -158,7 +163,7 @@ internal sealed class BtScreens
         return string.Join(" · ", parts);
     }
 
-    private static void Run(FnsScreen screen, Func<string> action)
+    internal static void Run(FnsScreen screen, Func<string> action)
     {
         try
         {
@@ -188,7 +193,7 @@ internal sealed class BtScreens
         return label;
     }
 
-    private static object Scroll(object content, double maxHeight)
+    internal static object Scroll(object content, double maxHeight)
     {
         object scroll = FnsAvalonia.Control("Controls.ScrollViewer");
         FnsReflect.Set(scroll, "Content", content);

@@ -9,18 +9,52 @@ Written for: FNS developers maintaining the scripted vanilla version of Build To
 | `BlockPlacerEntityComponent` Init/Destroy/BlockPlacerActive postfixes (find the placer and its target grid) | `BtGame.PlacerGrid` asks the local player controller for the character's placer each time; without a placer (empty hands) the grid under the crosshair is found by a raycast (`CubeGridComponent.TryGetClosestIntersectedBlock`) over the session's grids | Tested |
 | `DrawBlockPlacement` postfixes (measure, asymmetry and overlay outlines) | `Ui3dDraw`: a mod job group `[After(typeof(RenderSubmissionBegin))]` draws while `UI3DSessionComponent._readyForDrawing` is true. Measured in 4.1.1.97: inside the window on every frame (1027 of 1027); the kit tick and a job before RenderSubmissionBegin never are | Tested; outlines now also show with empty hands |
 | `ConvertGridToDynamicWhenNotAnchoredComponent` prefixes (keep frozen grids static) | Re-freeze watcher: once a second a frozen grid that turned dynamic is frozen again through the same rule-checked server job | Freeze and release tested; the re-freeze path is not |
-| `ControlPanelViewModel.HandleControlPanelSelectionChanged`, `UseAction.InteractPrimaryStart` (naming selection) | Not ported | Plugin only |
-| Block placer build prefix (placement blocker marks) | Not ported | Plugin only |
+| `ControlPanelViewModel.HandleControlPanelSelectionChanged` (naming from the Control Panel) | `NamingTool` reads the open terminal's view models twice a second and resolves the selected rows' secure ids on the server while the panel is open | Tested: terminal opened by script, two rows selected, renamed after closing it, names read back |
+| `UseAction.InteractPrimaryStart` (keeps F from using the block while selecting) | Cannot be patched. Selection mode has its own key instead (Settings, default Insert, read only while the mode is on), plus **Select aimed block** on the radial | Select aimed block tested; the key press itself is not |
+| Block placer `Build` prefix (placement blocker marks) | `BlockerTool` watches the left mouse button and reads the placer's own validation result (`Validation.CanPlace`); a gamepad or rebound place control is not seen | The check is tested; a real mouse click is not |
 
 Server-side checks (Home Grid, Return, views, Freeze) are the plugin's `ServerRules` (Creative, Owner, NotOthers) run
 on the in-process server thread through `InProcessReplicationSessionComponent.PostInvoke`, by reflection
 (`ServerGate.cs`). A remote client is refused before anything moves. In the self-test the check refused with "the
 game's permission check is unavailable" while a lookup was broken, i.e. it fails closed.
 
+## Feature parity (v1.1.0)
+
+Everything the plugin does is in the mod, with the differences listed. "Same maths" means the file in
+`Scripts/Client/BuildTools/Shared/` is a copy of the plugin's game-free file (see "Shared files").
+
+| Feature | Plugin | Mod | Difference |
+|---|---|---|---|
+| Symmetry, measure, grid info, thrust, Home, views, Freeze | yes | v1.0.0 | outlines also show with empty hands |
+| Section view, with re-aim and 1 m steps | yes | v1.1.0 | no nudge hotkeys for the cut |
+| Conveyor view with port problems, conveyor trace | yes | v1.1.0 | none |
+| Split preview, weak points, leak finder, rooms, engineer access | yes | v1.1.0 | none |
+| Construction, exhaust, turret arcs | yes | v1.1.0 | none |
+| Asymmetry finder with left/right counterparts | yes | v1.1.0 | none |
+| Fix asymmetry: plan, apply, undo, check mirror rules | yes | v1.1.0 | also skips planned blocks that overlap each other |
+| Find blocks, repaint, snap to palette, undo | yes | v1.1.0 | presets come from the vanilla Paint Gun Color Picker mod |
+| Snapshot and diff | yes | v1.1.0 | own folder; same file format |
+| Grid stats, resource budget, preflight | yes | v1.1.0 | stats are copied by hand (Ctrl+A, Ctrl+C) |
+| Batch naming | yes | v1.1.0 | selection key instead of F |
+| Placement blocker marks | yes | v1.1.0 | left mouse button only |
+| Hotkey per action | yes | no | menu-first by FNS UI standards: one chord |
+
+## Shared files
+
+`Shared/` holds copies of the plugin's game-free files; the plugin is the master. Mod scripts have no System.Linq, Regex
+or System.Text.Json, so `Seq.cs` supplies the LINQ methods those files use, and three files differ (noted at their top):
+`MirrorMath.cs` (no Regex), `SnapshotDiff.cs` (MiniJson) and `ConveyorAnalysis.cs` (a list instead of a struct array).
+The plugin's unit tests for these files also pass against the copies (136 of 136, 2026-12-15).
+
 ## Engine facts found while porting (SE2 4.1.1.97)
 
 - `ICubeBlockStorage.GetAllCubeBlocks()` returns `Span<CubeBlockComponent?>` (a ref struct): reflection cannot invoke it
   (NotSupportedException). `CubeGridComponent.VisitAllBlocksWithComponent<CubeBlockComponent>(Action<T>, false)` works.
+- Methods with ref-struct parameters (`IPhysics.QueryCollider(BufferReference<T>, ...)`) cannot be invoked by reflection,
+  but a generic helper with its own delegate type, closed over the engine types with `MakeGenericMethod`, can call them.
+- Per-cell reads (`ICubeBlockStorage.IsPositionEmpty`, `TryGetCubeBlock`) go through delegates bound once, not `Invoke`.
+- Mod scripts can name VRage.Library, VRage.Core, VRage.Core.Game and VRage.DCS types (definitions, prefabs, orientations,
+  entities). Keen's Builder has no VRage.Physics or Game2 reference, although the game's own compile has VRage.Physics.
 - `SessionComponents.TryGet<T>` requires a SessionComponent type; interfaces (`IGameMode`, `IPlayerIdentityProvider`,
   `IGameServer`) need `GameEntityExtensions.TryGet<T>(Session)`.
 - `InProcessGameServerSessionComponent` implements `IGameServer.StopEntityMovement` explicitly: call it through the
@@ -31,12 +65,34 @@ game's permission check is unavailable" while a lookup was broken, i.e. it fails
 
 ## Self-test
 
-`settings.json` `"SelfTest": true` (and `"IgnorePlugin": true` when the Pulsar plugin is loaded) runs `BtSelfTest.cs`
-10 s after a world loads, against a grid whose entity debug name starts with "FNS Mod Test Ship" if one appears
-within 45 s, otherwise the nearest grid. It logs `[FNS Build Tools] SELFTEST PASS|FAIL|SKIP <step>` lines and puts
-the grid's planes back. Never ship it on.
+`settings.json` `"SelfTest": true` (and `"IgnorePlugin": true` when the Pulsar plugin is loaded) runs `BtSelfTest.cs` and
+`BtSelfTestSteps.cs` 10 s after a world loads, against a grid whose entity debug name starts with "FNS Mod Test Ship" if
+one appears within 45 s, otherwise the nearest grid. It logs `[FNS Build Tools] SELFTEST PASS|FAIL|SKIP <step>` lines.
+The steps that change blocks (fix, repaint, rename) run only on the test ship. Never ship it on.
 
-Result, SE2 4.1.1.97, Pulsar launch with `-loadScripts`, fresh empty world plus a spawned 10-block dynamic ship:
+### v1.1.0 (2026-12-15, SE2 4.1.1.97, Pulsar launch with `-loadScripts`, fresh empty world)
+
+**46 pass, 0 fail, 0 skip** with a 67-block ship (a deck with a battery, cargo container, two conveyor tubes and a hydrogen
+thruster; a sealed room; an open room; one-block necks between them) and a battery equipped. The edits are read back from
+the client's own grid: 2 blocks placed and removed, 62 blocks painted, snapped and put back, 1 block renamed.
+
+Speed on The Barn (4,150 blocks, 4 grids, a saved world with unfinished and damaged blocks): whole preflight 234 ms, weak
+points 204 ms, conveyor view 38 ms, construction 26 ms, stats 33 ms; a running overlay costs 0.05 ms per check, four times a second.
+
+Checked by script on further test grids: turret arcs with a rocket turret; components needed by a half-built block; fix
+asymmetry swapping a left window for its right counterpart, then Check mirror rules (0 mismatches) and undo; blocker
+marks for occupied cells, and for armour and a turret on another grid; Control Panel naming.
+
+Rules, on the test ship: owned by an NPC, fix asymmetry, repaint and rename were each refused ("not your grid") and nothing
+changed. In survival on the player's own grid, fix asymmetry was refused ("creative mode only"); repaint and rename worked.
+
+Bug found in v1.0.0 and fixed: the block placer sits on a tool entity below the character, so the mod never found it and
+always used the crosshair's grid, even with a block equipped. The crosshair still comes first; the placer's current grid is
+the fallback. The plugin's last fallback (the grid looked at earlier) is left out on purpose.
+
+### v1.0.0 (2026-12-14)
+
+SE2 4.1.1.97, Pulsar launch with `-loadScripts`, fresh empty world plus a spawned 10-block dynamic ship:
 **21 pass, 0 fail**: target, info (mass, CoM offset), planes to CoG, nudge, plane presets, clear, measure A/B with
 outlines drawn, clear width, thrust (refused: no thrusters), section view (cut, flip, slab, move, restore), asymmetry
 finder, conveyor view, freeze, release all, Home Grid (grid + player to 0,0,0), Return, Front view, Back from view,
@@ -56,8 +112,9 @@ radial with a block equipped. The game log stayed clean.
 
 ## Not tested
 
-Multiplayer, conveyor networks across subgrids, the Freeze re-freeze path, Home Grid with subgrids,
-UI scaling, gamepad.
+Multiplayer, conveyor networks across subgrids, the Freeze re-freeze path, Home Grid with subgrids, UI scaling, gamepad.
+New in v1.1.0: the selection key and the blocker marks with real key and mouse input, moving-part blockers (doors,
+rotors), ships over 5,000 blocks, safe zones, and the Control Panel read on a ship with many blocks.
 
 ## Owner playtest checklist (mod v1.0.0)
 
@@ -71,5 +128,18 @@ MCP can mount the project: `game_launch_test(projects=["FNS Build Tools"], load_
 5. **Grid**: Grid info (and Thrust balance on a ship with thrusters), Home Grid (CoG) and Return, Home Grid (CoM) on a ship with rotors or connectors, Freeze and release, Release all.
 6. **View**: each side, then Back from view.
 7. **Inspect**: Section view (cut, flip, slab, move the cut), Conveyor view on a ship with conveyors (network colours, everything else ghosted), Asymmetry finder (red/yellow/magenta, faint boxes where mirrors are missing), Overlay off. Ghost opacity in Settings.
-8. In survival or on another player's grid, Home Grid / Freeze refuse with the reason.
+8. In survival or on another player's grid, Home Grid / Freeze / Fix asymmetry refuse with the reason; Repaint and naming
+   refuse on another player's grid only. Also run Home Grid and Freeze with a block equipped.
 9. With FNS Studio Lighting (mod) also loaded: the Lighting sector works.
+
+## Owner playtest checklist (additions in mod v1.1.0)
+
+10. **Inspect window** (Inspect ring): run the preflight check, press Show on a few rows, scroll to the end.
+11. **Split preview**: aim around a ship; the red pieces follow your aim. **Leak finder**: stand in a room with a hole.
+12. **Trace**: mark two conveyor blocks. **Rooms**, **Engineer access**: place a block, see "out of date", press Refresh.
+13. **Blocker marks** (Measure ring): equip a block, aim where it cannot go, click. Try one against another grid.
+14. **Find blocks** by type, then **Repaint matches** and **Undo repaint**.
+15. **Fix asymmetry**: set a plane, remove a block on one side, Plan, Apply, Undo.
+16. **Naming**: turn Selection mode on, aim and press Insert on three lights, name them. Then select blocks in the Terminal's
+    Control Panel, close it, and open the naming window.
+17. **Snapshot**: take one, change the ship, show the changes.

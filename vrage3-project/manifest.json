@@ -1,8 +1,10 @@
 {
   "format": "FNS-VRAGE3-source-snapshot-v1",
-  "status": "Workshop item 3856152913 (Private), v1.0.0 uploaded 2026-12-14 with workshop_publish; self-test 21/21 in SE2 4.1.1.97",
+  "status": "v1.1.0 (full plugin parity), self-test 46/46 in SE2 4.1.1.97 on 2026-12-15, not uploaded; Workshop item 3856152913 (Private) holds v1.0.0",
   "source_archive": "source-assets.zip",
-  "excluded": [],
+  "excluded": [
+    "ModProject.modhub-metadata (local/Workshop metadata)"
+  ],
   "files": {
     "Assets/FNSModUiPlaceholder.png": {
       "bytes": 247,
@@ -34,9 +36,24 @@
       "sha256": "9e9b034e358d33863870a7af3ad3e5a00cb17511cc524c353e1e27b477a5a720",
       "location": "snapshot"
     },
+    "Scripts/Client/BuildTools/BlockerTool.cs": {
+      "bytes": 21110,
+      "sha256": "5bf08add91030511049e8635ad2eff8ec4b185ac6ffd96d7d549224240ea9a87",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/BlockInfo.cs": {
+      "bytes": 14773,
+      "sha256": "9991ecb534702bb67a86bc4ddad696f0967dfb74f954e1f46a4aae7d1a7b23fc",
+      "location": "snapshot"
+    },
     "Scripts/Client/BuildTools/BtGame.cs": {
-      "bytes": 22712,
-      "sha256": "260e47b15320ed722e1f546ae5f268583d9e122d34d4b2b98a60a04f922ae8ec",
+      "bytes": 24139,
+      "sha256": "fa88c29e34545850fc8fa4a9e0ec818b00e45e50276ab3b783486d077eef3cf8",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/BtInspectScreens.cs": {
+      "bytes": 16681,
+      "sha256": "8d5a4796514116446e961e27fbe2372cafba9d56e18b453ebb84290168c9d7a3",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BtLog.cs": {
@@ -45,18 +62,23 @@
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BtScreens.cs": {
-      "bytes": 8723,
-      "sha256": "3aed7cfe33308ff25f288ec5c2ba7549839230249d31ea088ac9d85da7b1439c",
+      "bytes": 9078,
+      "sha256": "863ecdf5b5806d7ec4f131bf629e970667153e18977e72bcdd55d1a0c752bc06",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BtSelfTest.cs": {
-      "bytes": 15697,
-      "sha256": "67eb062fff1533138e4451226a8e2c93be7a0b0203eb7c07e3a5c2cb7ab26382",
+      "bytes": 15753,
+      "sha256": "7923ad3c117715f84c7fe186adb5db9c5118e1fc490985d3788bced3d18f5c4c",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/BtSelfTestSteps.cs": {
+      "bytes": 15354,
+      "sha256": "24303fd719e0b71a6c08c6438aa89b2056973833f917d94ab5da06e52a57362b",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BtSettings.cs": {
-      "bytes": 5595,
-      "sha256": "f8417895b52cb2869ebc6d8d742485310dfdebb357206e9a72c90999bfae00aa",
+      "bytes": 6612,
+      "sha256": "b13543dd083c65ae85ffd7e0d1b80b9b6d399928881c31fd5ab34c4c7e19bcc2",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BtTasks.cs": {
@@ -65,8 +87,13 @@
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BuildToolsApp.cs": {
-      "bytes": 15299,
-      "sha256": "882b8eaeddda2beedac0dc8af8f29a359533d30c12fcc66aadf604330bfd954e",
+      "bytes": 17469,
+      "sha256": "b6a1c5089538cf689a1b14fd91dc558ca90b926ccb058d03c631c36f14087378",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/FixTool.cs": {
+      "bytes": 18073,
+      "sha256": "d63197c6e2c57a58805126ccf22399cda182fb11ae21ef664b81d88decb8954c",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/FreezeTool.cs": {
@@ -79,6 +106,11 @@
       "sha256": "96806701a224d6d94791ecc2c596deb379d530fbbf60ea983bd4d8ceec0c6676",
       "location": "snapshot"
     },
+    "Scripts/Client/BuildTools/InspectTools.cs": {
+      "bytes": 25779,
+      "sha256": "4810dd06b7c479b87be1dbe19a6bfcb25d3f3f8372dc1c1b3246c7327cdcd956",
+      "location": "snapshot"
+    },
     "Scripts/Client/BuildTools/MeasureTool.cs": {
       "bytes": 11457,
       "sha256": "2a9168570878641c25ba7dfd2c2e6346bbfe212bbcbb408eb3353c6b4b93c2bf",
@@ -89,19 +121,59 @@
       "sha256": "ca5329a15cada7ca83edc479028d7c7f9b80080f3a1ddb6d1392bd4ff343dc81",
       "location": "snapshot"
     },
+    "Scripts/Client/BuildTools/NamingTool.cs": {
+      "bytes": 12302,
+      "sha256": "d167524833beea1507366310ff706d38791791fda23b3c648433a8b75b50fb98",
+      "location": "snapshot"
+    },
     "Scripts/Client/BuildTools/Overlays.cs": {
-      "bytes": 32112,
-      "sha256": "37a481799358de5e936b5632e845bad316b93f98c83e84ef3b15fb17172c7228",
+      "bytes": 12395,
+      "sha256": "18cd3e8d299e40b38dc914541cc76f39c0c079fdf9aa3d7c7412b98b6779a40b",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/OverlaysChecks.cs": {
+      "bytes": 15008,
+      "sha256": "d4154ad20ff4c4dd5a65284ac69959410078191e048fbf3b5dc6e4654bf8b3ce",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/OverlaysConveyor.cs": {
+      "bytes": 16337,
+      "sha256": "0254630fb957096019eb9b5c15d015494b3bb8f659bf8eee47545620139f0aec",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/OverlaysFind.cs": {
+      "bytes": 6018,
+      "sha256": "2f8c44a1c65713f550120091637b139f161deb3ab15e8e217e47bb7921a6cfc9",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/OverlaysStructure.cs": {
+      "bytes": 23160,
+      "sha256": "fb3bd151564f4981d99a29f1f9e6c8561fe356044c14a372cdfed2e7c4a13412",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/OverlaysView.cs": {
+      "bytes": 8859,
+      "sha256": "f240d69dc64414ec13b0cf132580994cf2d3f83d569c46209857c78776106682",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/RenderLooks.cs": {
+      "bytes": 10836,
+      "sha256": "f424f6fcd7adacb0d5aea338623ca2a8e1bd5b18f3113f144275703036fe4706",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/Rf.cs": {
-      "bytes": 8957,
-      "sha256": "f0e5ca6f6fb83783dd9067e164e00743779947b1373087e3a6d67f0f62644efa",
+      "bytes": 11207,
+      "sha256": "5bb3e90735d9189f6209fd315c46f9edb4d8fc38de6ea00b9bb5096f87af4119",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/ServerEdits.cs": {
+      "bytes": 11709,
+      "sha256": "d182cdc514502d7a15603f6b5561fb5d71edf4dc8469372b10b9acc8de1e7e9a",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/ServerGate.cs": {
-      "bytes": 9008,
-      "sha256": "f734081588cbe9960dfe6f9a65a157d61ecff053d592fb1f14a6c6f28a7aea84",
+      "bytes": 11878,
+      "sha256": "2a049b048ce60a1aad91eefb342a0a8001d00639cb215148ed63332e678c7761",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/Shared/Analysis.cs": {
@@ -114,9 +186,29 @@
       "sha256": "c60f7edb7a6c925c19c577e0650553850d4b513b0193f3afc77427364f408c8c",
       "location": "snapshot"
     },
+    "Scripts/Client/BuildTools/Shared/BlockFilter.cs": {
+      "bytes": 5388,
+      "sha256": "a4dde97318585147bd0312cb7ef41a0f43443bba424a3c463cd4d798d4064b8a",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/Shared/ConveyorAnalysis.cs": {
+      "bytes": 12314,
+      "sha256": "2ba23e4cb4d5a77fa0f1bd477a549cf52216cb32ebc0a83aca85f38cdd02eca8",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/Shared/ExhaustMath.cs": {
+      "bytes": 1313,
+      "sha256": "3f2d403206b1667ee17b823022ac38d183c81d7a72d51bc85a3ddc296e2ad22b",
+      "location": "snapshot"
+    },
     "Scripts/Client/BuildTools/Shared/GridMath.cs": {
       "bytes": 1797,
       "sha256": "08f84d89a0f1c62da4cf49af26da30bd18b6fec1729db94481a2a64575ee31a0",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/Shared/GridStats.cs": {
+      "bytes": 3054,
+      "sha256": "b1fc567b40cdd2fd643b9aa2d8379d0e93886d1b0218edbd079868aa99783658",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/Shared/Look.cs": {
@@ -129,6 +221,26 @@
       "sha256": "0f1eb74ca0412ce9c3ce5666dd8790318ce6ffc76bb3345adc9594e29b403965",
       "location": "snapshot"
     },
+    "Scripts/Client/BuildTools/Shared/MirrorMath.cs": {
+      "bytes": 8738,
+      "sha256": "8975697986a2423411b4156aabfa4c0f18cfd8f418a4343e1a8e8a3b1113b67a",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/Shared/NamingEngine.cs": {
+      "bytes": 2047,
+      "sha256": "ef28785546b5302936636de46869afa7ab4b45ef5d4d9392d51864637c767655",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/Shared/PlacementBlockers.cs": {
+      "bytes": 5368,
+      "sha256": "d1cf7163608a0caa16a78ac911929a2ec8c8b70ac583e9dc20c4733a6d13ea90",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/Shared/PowerBudget.cs": {
+      "bytes": 5206,
+      "sha256": "3a9bfd4455cbe16f621912f7d614b3144f6a793b8bf0869b2e2b0168d1c4d57e",
+      "location": "snapshot"
+    },
     "Scripts/Client/BuildTools/Shared/RoomFill.cs": {
       "bytes": 9613,
       "sha256": "5101c2bcba5ddabb5de1d0bb48ff806c05ebb55f17b923c7edbc61f6644d4d03",
@@ -137,6 +249,36 @@
     "Scripts/Client/BuildTools/Shared/Section.cs": {
       "bytes": 3425,
       "sha256": "c5e2e3b86e8d64432981c5c6f49247cc2a2d9ee4f6704b71584d414f8f2d7725",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/Shared/Seq.cs": {
+      "bytes": 7597,
+      "sha256": "49ab9779810e773d37ffbb5a5e0437b09824bdd448dcce8a564602bb62911a19",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/Shared/SnapshotDiff.cs": {
+      "bytes": 5592,
+      "sha256": "2c0c1eff0a3563a8db188d87097ae7194c2dceb062141a971c4881c84fdc325b",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/Shared/Spaces.cs": {
+      "bytes": 10646,
+      "sha256": "4cf7afad0e4195a30db08460b235de30d626d2f332a0a6d4dd8fe0a5572b3f5e",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/Shared/SplitAnalysis.cs": {
+      "bytes": 7759,
+      "sha256": "bb37c9f13f47de1768da1cf11c415a14cc191adf8ebb3a6fd55983dfea287b9d",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/Shared/Templates.cs": {
+      "bytes": 1925,
+      "sha256": "0b26e55d3e70102af20bba77051cdcf258875f4712881adb3f0d18be3cfb9e88",
+      "location": "snapshot"
+    },
+    "Scripts/Client/BuildTools/Shared/TurretMath.cs": {
+      "bytes": 1975,
+      "sha256": "8743b32316da3c0c17a0572ec2e3cb39ff1ca7e7fb132419f2950c2e1cb72f12",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/StudioLink.cs": {

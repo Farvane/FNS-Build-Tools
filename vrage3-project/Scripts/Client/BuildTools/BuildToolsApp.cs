@@ -1,6 +1,6 @@
 // FNS Build Tools (vanilla mod, needs -loadScripts): the kit app. Port of the plugin's ClientPlugin/Plugin.cs and its
 // radial (RadialScreen.cs) onto the FNS mod UI kit. One hotkey (default Ctrl+Alt+F3, UI_STANDARDS registry) opens the FNS
-// radial: Symmetry, Measure, Grid, Nudge, Inspect, View, Lighting (when FNS Studio Lighting runs) and Settings. Only the
+// radial: Symmetry, Measure, Grid, Nudge, Inspect, Naming, View, Lighting (when FNS Studio Lighting runs) and Settings. Only the
 // grid-changing tools touch the world, through the in-process server after the game's rules pass; overlays and outlines
 // are local. When the Build Tools Pulsar plugin is loaded the mod stands down: both would answer the same chord.
 #nullable enable
@@ -17,7 +17,7 @@ namespace Farvane.BuildTools.Mod;
 public sealed class BuildToolsApp : IFnsModUiApp
 {
     /// <summary>Mod version (tags mod-vX.Y.Z).</summary>
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
 
     /// <summary>The SE2 build this release was checked on.</summary>
     public const string ValidatedBuild = "4.1.1.97";
@@ -31,7 +31,15 @@ public sealed class BuildToolsApp : IFnsModUiApp
     private bool _pluginLoaded;
     private Session? _session;
     private BtScreens? _screens;
+    private BtInspectScreens? _inspectScreens;
     private BtSelfTest? _selfTest;
+
+    /// <summary>Created by the kit.</summary>
+    public BuildToolsApp()
+    {
+        Inspect = new InspectTools(Overlays);
+        Fix = new FixTool(Overlays);
+    }
 
     /// <inheritdoc/>
     public string Name => "Build Tools";
@@ -47,6 +55,14 @@ public sealed class BuildToolsApp : IFnsModUiApp
 
     internal Overlays Overlays { get; } = new Overlays();
 
+    internal InspectTools Inspect { get; }
+
+    internal FixTool Fix { get; }
+
+    internal NamingTool Naming { get; } = new NamingTool();
+
+    internal BlockerTool Blockers { get; } = new BlockerTool();
+
     internal BtSettings Settings => _settings;
 
     internal string SettingsFile => _file;
@@ -56,6 +72,8 @@ public sealed class BuildToolsApp : IFnsModUiApp
     internal FnsChord? Hotkey => _hotkey;
 
     internal BtScreens? Screens => _screens;
+
+    internal BtInspectScreens? InspectScreens => _inspectScreens;
 
     internal bool StandingDown => _pluginLoaded && !_settings.IgnorePlugin;
 
@@ -78,6 +96,14 @@ public sealed class BuildToolsApp : IFnsModUiApp
         _pluginLoaded = IsPluginLoaded();
         _hotkey = ParseHotkey(_settings.Hotkey);
         _screens = new BtScreens(ui, this);
+        _inspectScreens = new BtInspectScreens(ui, this);
+        Naming.SetKey(ParseSelectKey(_settings.SelectKey));
+        Inspect.LastPalette = _settings.LastPalette;
+        Inspect.PaletteUsed = palette =>
+        {
+            if (_settingsError == null && !_settings.SelfTest)
+                Commit(s => s.LastPalette = palette);
+        };
         string build = BtGame.GameBuild;
         BtLog.Info("mod v" + Version + " loaded on SE2 " + build + (build == ValidatedBuild ? string.Empty : " (validated on " + ValidatedBuild + ")") +
                    "; hotkey " + (_hotkey?.Text ?? "off") + (StandingDown ? "; standing down (Build Tools Pulsar plugin loaded)" : string.Empty));
@@ -100,6 +126,11 @@ public sealed class BuildToolsApp : IFnsModUiApp
             Freeze.Reset();
             Measure.ClearMarks();
             Overlays.Stop();
+            Inspect.Reset();
+            Fix.Reset();
+            Naming.Reset();
+            Blockers.Reset();
+            BlockCatalog.Session.Reset();
         }
 
         Ui3dDraw.Session.FromKitTick();
@@ -109,6 +140,8 @@ public sealed class BuildToolsApp : IFnsModUiApp
         BtTasks.Session.Tick();
         Measure.Tick();
         Overlays.Tick();
+        Naming.Tick(ui);
+        Blockers.Tick(ui);
         _selfTest?.Tick(ui);
         if (_hotkey != null && _hotkey.Pressed(ui) && !ui.AnyOpen)
             OpenRadial(ui);
@@ -134,6 +167,15 @@ public sealed class BuildToolsApp : IFnsModUiApp
         Commit(s => s.Hotkey = chord);
         _hotkey = parsed;
         return parsed == null ? "Hotkey off. Turn it back on here (Settings)." : "Hotkey saved: " + parsed.Text + ".";
+    }
+
+    internal string SetSelectKey(string text)
+    {
+        string key = text.Trim();
+        FnsChord? parsed = key.Length == 0 ? null : FnsChord.Parse(key);
+        Commit(s => s.SelectKey = key);
+        Naming.SetKey(parsed);
+        return parsed == null ? "Selection key off." : "Selection key saved: " + parsed.Text + ".";
     }
 
     internal string SetGhostOpacity(float opacity)
@@ -197,6 +239,7 @@ public sealed class BuildToolsApp : IFnsModUiApp
             new FnsRadialItem("Grid") { Icon = Icons.Grid, Children = GridRing },
             new FnsRadialItem("Nudge") { Icon = Icons.Nudge, Children = NudgeRing },
             new FnsRadialItem("Inspect") { Icon = Icons.Inspect, Children = InspectRing },
+            new FnsRadialItem("Naming") { Icon = Icons.Naming, Children = NamingRing },
             new FnsRadialItem("View") { Icon = Icons.View, Children = ViewRing },
         };
         if (StudioLink.Installed)
@@ -225,6 +268,7 @@ public sealed class BuildToolsApp : IFnsModUiApp
         Sync("Clear width here", Measure.ClearWidthHere),
         Sync("Centerline readout", Measure.ToggleReadout, () => Measure.ReadoutOn),
         Sync("Clear marks", Measure.ClearMarks),
+        Sync("Blocker marks", Blockers.Toggle, () => Blockers.IsOn),
     };
 
     private IReadOnlyList<FnsRadialItem> GridRing() => new[]
@@ -247,14 +291,23 @@ public sealed class BuildToolsApp : IFnsModUiApp
 
     private IReadOnlyList<FnsRadialItem> InspectRing() => new[]
     {
-        Sync("Conveyor view", Overlays.ToggleConveyor, () => Overlays.Is(OverlayKind.Conveyor)),
-        Sync("Section view", Overlays.ToggleSection, () => Overlays.Is(OverlayKind.Section)),
-        Sync("Section: flip", Overlays.FlipSection, null, () => Overlays.Is(OverlayKind.Section) ? null : "Turn the section view on first"),
-        Sync("Section: cut / slab", Overlays.ToggleSlab, null, () => Overlays.Is(OverlayKind.Section) ? null : "Turn the section view on first"),
-        Sync("Section: move cut +", () => Overlays.NudgeSection(1), null, () => Overlays.Is(OverlayKind.Section) ? null : "Turn the section view on first"),
-        Sync("Section: move cut −", () => Overlays.NudgeSection(-1), null, () => Overlays.Is(OverlayKind.Section) ? null : "Turn the section view on first"),
-        Sync("Asymmetry finder", Overlays.ToggleAsymmetry, () => Overlays.Is(OverlayKind.Asymmetry)),
-        Sync("Overlay off", Overlays.Stop, null, () => Overlays.Current == OverlayKind.None ? "No overlay is running" : null),
+        new FnsRadialItem("Inspect window…") { Run = () => _inspectScreens!.OpenInspect() },
+        Sync("Preflight check", Inspect.Preflight),
+        Sync("Conveyor view", Inspect.ToggleConveyor, () => Overlays.Is<ConveyorOverlay>()),
+        Sync("Section view", Inspect.ToggleSection, () => Overlays.Is<SectionOverlay>()),
+        Sync("Split preview", Inspect.ToggleSplit, () => Overlays.Is<SplitOverlay>()),
+        Sync("Leak finder", Inspect.ToggleLeak, () => Overlays.Is<LeakOverlay>()),
+        Sync("Asymmetry finder", Inspect.ToggleAsymmetry, () => Overlays.Is<AsymmetryOverlay>()),
+        Sync("Trace: mark A / B", Inspect.MarkTrace, () => Overlays.Is<TraceOverlay>()),
+        Sync("Overlay off", Overlays.Stop, null, () => Overlays.Current == null ? "No overlay is running" : null),
+    };
+
+    private IReadOnlyList<FnsRadialItem> NamingRing() => new[]
+    {
+        new FnsRadialItem("Naming window…") { Run = () => _inspectScreens!.OpenNaming() },
+        Sync("Select aimed block", Naming.ToggleAimed),
+        Sync("Selection mode", Naming.ToggleSelecting, () => Naming.Selecting),
+        Sync("Clear selection", Naming.Clear, null, () => Naming.Count == 0 ? "Nothing is selected" : null),
     };
 
     private IReadOnlyList<FnsRadialItem> ViewRing()
@@ -352,6 +405,19 @@ public sealed class BuildToolsApp : IFnsModUiApp
         }
     }
 
+    private static FnsChord? ParseSelectKey(string text)
+    {
+        try
+        {
+            return FnsChord.Parse(text);
+        }
+        catch (FormatException error)
+        {
+            BtLog.Info("SelectKey '" + text + "' in settings.json is not valid (" + error.Message + "); the key is off");
+            return null;
+        }
+    }
+
     private static bool IsPluginLoaded()
     {
         foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
@@ -369,6 +435,7 @@ public sealed class BuildToolsApp : IFnsModUiApp
         public const string Grid = "M12 2 L21 7 L21 17 L12 22 L3 17 L3 7 Z M3 7 L12 12 L21 7 M12 12 L12 22";
         public const string Nudge = "M12 2 V22 M2 12 H22 M9 5 L12 2 L15 5 M9 19 L12 22 L15 19 M5 9 L2 12 L5 15 M19 9 L22 12 L19 15";
         public const string Inspect = "M3 10 A7 7 0 1 0 17 10 A7 7 0 1 0 3 10 M15.5 15.5 L21 21";
+        public const string Naming = "M3 12 L12 3 H21 V12 L12 21 Z M16 8 H16.01";
         public const string View = "M2 12 C5 6 19 6 22 12 C19 18 5 18 2 12 Z M9 12 A3 3 0 1 0 15 12 A3 3 0 1 0 9 12";
         public const string Lighting = "M9 18 H15 M10 21 H14 M12 3 C8 3 6 6 6 9 C6 12 9 13 9 16 H15 C15 13 18 12 18 9 C18 6 16 3 12 3 Z";
         public const string Settings = "M12 8 A4 4 0 1 0 12.01 8 M12 2 V5 M12 19 V22 M2 12 H5 M19 12 H22 M5 5 L7 7 M17 17 L19 19 M5 19 L7 17 M17 7 L19 5";

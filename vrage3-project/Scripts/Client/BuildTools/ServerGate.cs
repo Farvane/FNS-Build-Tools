@@ -1,5 +1,5 @@
 // FNS Build Tools (vanilla mod): the game's rules, checked on the in-process server. Port of the plugin's
-// ClientPlugin/ServerRules.cs (Creative, Owner and NotOthers, the rules Home Grid, Return, the views and Freeze need) and of
+// ClientPlugin/ServerRules.cs (all six needs: Home Grid, Return, the views, Freeze, repaint, rename, fix asymmetry) and of
 // the replication helpers in ServerRename.cs (PostInvoke, TranslateLocalToRemote), all by reflection.
 // Why: the game's own check on the admin teleport (CoreValidators.HasAdminAccess) returns true for every client in 4.1.x,
 // so Build Tools makes the checks itself, on the server thread, before anything moves; and refuses as a client of a remote
@@ -8,9 +8,12 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Keen.VRage.Core;
 using Keen.VRage.Core.Game.Components;
+using Keen.VRage.Core.Game.Data;
 using Keen.VRage.Core.Game.Systems;
 using Keen.VRage.DCS.Components;
+using Keen.VRage.Library.Mathematics;
 
 namespace Farvane.BuildTools.Mod;
 
@@ -24,6 +27,15 @@ internal enum Need
     /// <summary>The player is in creative mode.</summary>
     Creative = 2,
 
+    /// <summary>The gameplay rules allow customizing (painting) the target: no safe zone in the way.</summary>
+    Customize = 4,
+
+    /// <summary>The gameplay rules allow placing blocks in the given cell boxes of the target grid.</summary>
+    PlaceBlocks = 8,
+
+    /// <summary>The gameplay rules allow removing blocks in the given cell boxes of the target grid.</summary>
+    RemoveBlocks = 16,
+
     /// <summary>No other player owns the target's root grid; an unowned grid passes (grids that only come along).</summary>
     NotOthers = 32,
 }
@@ -33,6 +45,9 @@ internal static class ServerGate
 {
     public const string NotOwner = "not your grid";
     public const string NotCreative = "creative mode only";
+    public const string NotAllowed = "not allowed here (safe zone or server rules)";
+
+    private const string Rules = "Keen.Game2.Simulation.GameSystems.Player.IGameplayRules";
 
     private const string Replications = "Keen.VRage.Multiplayer.Replications.InProcess.";
 
@@ -78,7 +93,7 @@ internal static class ServerGate
     /// Null when the local player may change <paramref name="serverTarget"/> (a server grid), otherwise the reason in
     /// plain words. Server thread only.
     /// </summary>
-    public static string? Check(Entity serverTarget, Need need)
+    public static string? Check(Entity serverTarget, Need need, List<BoundingBoxI>? boxes = null)
     {
         try
         {
@@ -105,6 +120,32 @@ internal static class ServerGate
                 object? owner = Rf.TryGetValue(Rf.Component(root, ownershipType), "Owner");
                 if (owner != null && IsSomeone(owner) && !owner.Equals(identity))
                     return NotOwner;
+            }
+
+            if ((need & Need.Customize) != 0)
+            {
+                object context = Context("EntityCustomizationContext");
+                Rf.Set(context, "Target", serverTarget);
+                if (!Allowed(session, "CanCustomize", context))
+                    return NotAllowed;
+            }
+
+            if ((need & (Need.PlaceBlocks | Need.RemoveBlocks)) != 0)
+            {
+                // Fails closed: placing or removing without naming the cells is a mistake in the caller.
+                if (boxes == null)
+                    throw new InvalidOperationException("no cell boxes to check");
+
+                WorldTransform world = EntityTransformFunctions.GetWorldTransform(serverTarget.Data);
+                foreach (BoundingBoxI box in boxes)
+                {
+                    object context = Context("BlockOperationContext");
+                    Rf.Set(context, "Requester", identity);
+                    Rf.Set(context, "TargetGrid", serverTarget);
+                    Rf.Set(context, "Area", BtGame.CellBoxWorld(BtGame.ToCellBox(box), world));
+                    if (!Allowed(session, (need & Need.RemoveBlocks) != 0 ? "CanRemoveBlocks" : "CanPlaceBlocks", context))
+                        return NotAllowed;
+                }
             }
 
             return null;
@@ -141,6 +182,41 @@ internal static class ServerGate
 
         return entity;
     }
+
+    /// <summary>The server entity of each client entity, or null for all when there is no in-process server; unpaired ones map to null.</summary>
+    public static Func<Entity, Entity?>? ServerTwins(string feature)
+    {
+        object replay;
+        try
+        {
+            (_, replay) = ClientReplication(feature);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+
+        return client =>
+        {
+            try
+            {
+                return ServerEntityOf(replay, client);
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
+        };
+    }
+
+    private static object Context(string name)
+    {
+        Type type = Rf.TypeOf(Rules + "+" + name, BtGame.Sim);
+        return Activator.CreateInstance(type) ?? throw new MissingMemberException(type.Name, ".ctor()");
+    }
+
+    private static bool Allowed(Session session, string method, object context) =>
+        Rf.Call(Get(session, Rules), method, context) is { } result && Rf.Get(result, "Allowed") is true;
 
     /// <summary>The identity the in-process client plays as.</summary>
     private static object LocalIdentity(Session session)

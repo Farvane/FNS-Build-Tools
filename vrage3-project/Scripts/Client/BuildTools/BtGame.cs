@@ -83,35 +83,19 @@ internal sealed class GridRef
         return list;
     }
 
-    /// <summary>True when the cell holds no block (ICubeBlockStorage.IsPositionEmpty, else TryGetCubeBlock == null).</summary>
+    /// <summary>True when the cell holds no block (ICubeBlockStorage.IsPositionEmpty, bound once: safe in per-cell loops).</summary>
     public Func<int, int, int, bool> EmptyTest()
     {
         object storage = Storage;
-        var args = new object[1];
-        MethodInfo? empty = null;
-        foreach (Type iface in storage.GetType().GetInterfaces())
-        {
-            MethodInfo? m = iface.GetMethod("IsPositionEmpty", new[] { typeof(Vector3I) });
-            if (m != null)
-                empty = m;
-        }
-
-        if (empty != null)
-        {
-            return (x, y, z) =>
-            {
-                args[0] = new Vector3I(x, y, z);
-                return empty.Invoke(storage, args) is true;
-            };
-        }
-
-        MethodInfo tryGet = BtGame.Method(storage.GetType(), "TryGetCubeBlock", typeof(Vector3I));
-        return (x, y, z) =>
-        {
-            args[0] = new Vector3I(x, y, z);
-            return tryGet.Invoke(storage, args) == null;
-        };
+        var empty = (Func<Vector3I, bool>)Delegate.CreateDelegate(typeof(Func<Vector3I, bool>), storage,
+            BtGame.Method(BtGame.TypeStorage, "IsPositionEmpty", typeof(Vector3I)));
+        return (x, y, z) => empty(new Vector3I(x, y, z));
     }
+
+    /// <summary>The CubeBlockComponent in a cell, or null (ICubeBlockStorage.TryGetCubeBlock, bound once).</summary>
+    public Func<Vector3I, object?> BlockAtTest() =>
+        (Func<Vector3I, object?>)Delegate.CreateDelegate(typeof(Func<Vector3I, object?>), Storage,
+            BtGame.Method(BtGame.TypeStorage, "TryGetCubeBlock", typeof(Vector3I)));
 
     /// <summary>The union of every block's cell box (CubeGridComponent.ComputeBoundingBox).</summary>
     public GridSpans Bounds()
@@ -208,13 +192,19 @@ internal static class BtGame
     public const string Client = "Game2.Client";
     public const double CellSize = 0.25;
 
-    private static readonly Dictionary<string, MethodInfo> Methods = new Dictionary<string, MethodInfo>(StringComparer.Ordinal);
+    private static readonly MethodCache Methods = new MethodCache();
 
     public static Type TypeGrid => Rf.TypeOf("Keen.Game2.Simulation.WorldObjects.CubeGrids.CubeGridComponent", Sim);
 
     public static Type TypeGridTarget => Rf.TypeOf("Keen.Game2.Simulation.GameSystems.BlockPlacement.GridPlacementTarget", Sim);
 
     public static Type TypeBlock => Rf.TypeOf("Keen.Game2.Simulation.WorldObjects.CubeBlocks.CubeBlockComponent", Sim);
+
+    public static Type TypeStorage => Rf.TypeOf("Keen.Game2.Simulation.WorldObjects.CubeGrids.ICubeBlockStorage", Sim);
+
+    public static Type TypeFunctional => Rf.TypeOf("Keen.Game2.Simulation.WorldObjects.CubeBlocks.FunctionalBlockComponent", Sim);
+
+    public static Type TypeRender => Rf.TypeOf("Keen.Game2.Client.WorldObjects.CubeBlocks.Render.BlockRenderComponent", Client);
 
     public static Type TypePlacer => Rf.TypeOf("Keen.Game2.Client.GameSystems.BlockPlacement.BlockPlacer.BlockPlacerEntityComponent", Client);
 
@@ -280,10 +270,25 @@ internal static class BtGame
         return EntityTransformFunctions.GetWorldTransform(camera.Data);
     }
 
-    /// <summary>The local client block placer component (on the character), or null.</summary>
-    public static object? Placer() => Rf.Component(Character(), TypePlacer);
+    /// <summary>
+    /// The local block placer component, or null. It lives on a tool entity (CompositeBlockPlacerTool), a child of the
+    /// character that exists only while a block is equipped.
+    /// </summary>
+    public static object? Placer()
+    {
+        Entity? character = Character();
+        if (character == null)
+            return null;
 
-    /// <summary>The grid the block placer aims at (or last looked at); projections are not grids.</summary>
+        if (character.TryGet<Keen.VRage.Core.Game.Components.HierarchyComponent>(default)?.Children is IEnumerable children)
+            foreach (object? child in children)
+                if (child is Entity tool && Rf.Component(tool, TypePlacer) is { } placer)
+                    return placer;
+
+        return Rf.Component(character, TypePlacer);
+    }
+
+    /// <summary>The grid the block placer is aligned to now; projections are not grids.</summary>
     public static GridRef? PlacerGrid(out string? reason)
     {
         reason = null;
@@ -291,8 +296,7 @@ internal static class BtGame
         if (placer == null)
             return null;
 
-        object? candidate = Rf.TryGetValue(Rf.TryGetValue(placer, "AlignedGrid"), "Target")
-            ?? Rf.TryGetValue(Rf.TryGetValue(placer, "_lastLookedAtGrid"), "Target");
+        object? candidate = Rf.TryGetValue(Rf.TryGetValue(placer, "AlignedGrid"), "Target");
         if (candidate == null)
             return null;
 
@@ -351,20 +355,36 @@ internal static class BtGame
         return best;
     }
 
+    /// <summary>The block under the crosshair and its grid; throws a player-facing reason.</summary>
+    public static (GridRef Grid, object Block) AimedBlock()
+    {
+        if (Aim() is not { } hit || hit.Grid.Closing)
+            throw new InvalidOperationException("Aim at a built block");
+
+        object block = hit.Grid.BlockAtTest()(hit.Cell) ?? BlockOf(hit.Block) ?? throw new InvalidOperationException("The aimed block could not be resolved");
+        return (hit.Grid, block);
+    }
+
     /// <summary>Self-test only: the grid every tool targets while set (null = normal aiming).</summary>
     public static GridRef? TestTarget { get; set; }
 
-    /// <summary>The target grid: the block placer's, else the one in the crosshair.</summary>
+    /// <summary>
+    /// The target grid: the one in the crosshair, else the one the block placer is aligned to now. Never a grid looked at
+    /// earlier (the plugin's last fallback): Home Grid and Freeze must not act on something out of view.
+    /// </summary>
     public static GridRef RequireTarget()
     {
         if (TestTarget is { Closing: false } test)
             return test;
 
-        GridRef? grid = PlacerGrid(out string? reason);
-        if (grid == null && reason != null)
-            throw new InvalidOperationException(reason);
+        GridRef? grid = Aim()?.Grid;
+        if (grid == null)
+        {
+            grid = PlacerGrid(out string? reason);
+            if (grid == null && reason != null)
+                throw new InvalidOperationException(reason);
+        }
 
-        grid ??= Aim()?.Grid;
         if (grid == null || grid.Closing)
             throw new InvalidOperationException("Look at a grid first (crosshair on a block)");
 
@@ -410,7 +430,7 @@ internal static class BtGame
     public static void VisitBlocks(object grid, Type component, List<object> into)
     {
         string key = "Visit:" + component.FullName;
-        if (!Methods.TryGetValue(key, out MethodInfo? visit))
+        if (!Methods.TryGetValue(key, out MethodInfo? visit) || visit == null)
         {
             MethodInfo? open = null;
             foreach (MethodInfo m in grid.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public))
@@ -437,7 +457,7 @@ internal static class BtGame
             return null;
 
         string key = "SessionTryGet:" + type.FullName;
-        if (!Methods.TryGetValue(key, out MethodInfo? method))
+        if (!Methods.TryGetValue(key, out MethodInfo? method) || method == null)
         {
             MethodInfo? open = null;
             foreach (MethodInfo m in typeof(Keen.VRage.Core.Game.Components.GameEntityExtensions).GetMethods(BindingFlags.Public | BindingFlags.Static))
@@ -466,7 +486,7 @@ internal static class BtGame
     {
         object data = entity.Data;
         string key = "DataGet:" + type.FullName;
-        if (!Methods.TryGetValue(key, out MethodInfo? method))
+        if (!Methods.TryGetValue(key, out MethodInfo? method) || method == null)
         {
             MethodInfo? open = null;
             foreach (MethodInfo m in data.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public))
@@ -488,7 +508,7 @@ internal static class BtGame
     public static MethodInfo Method(Type type, string name, params Type?[] parameters)
     {
         string key = type.FullName + "::" + name + "/" + parameters.Length;
-        if (Methods.TryGetValue(key, out MethodInfo? cached))
+        if (Methods.TryGetValue(key, out MethodInfo? cached) && cached != null)
             return cached;
 
         foreach (MethodInfo m in type.GetMethods(Rf.Any))
@@ -509,6 +529,27 @@ internal static class BtGame
         }
 
         throw new MissingMemberException(type.Name, name + "(" + parameters.Length + " parameters)");
+    }
+}
+
+/// <summary>A locked method cache (the server thread uses it too).</summary>
+internal sealed class MethodCache
+{
+    private readonly Dictionary<string, MethodInfo> _methods = new Dictionary<string, MethodInfo>(StringComparer.Ordinal);
+
+    public MethodInfo this[string key]
+    {
+        set
+        {
+            lock (_methods)
+                _methods[key] = value;
+        }
+    }
+
+    public bool TryGetValue(string key, out MethodInfo? method)
+    {
+        lock (_methods)
+            return _methods.TryGetValue(key, out method);
     }
 }
 

@@ -1,5 +1,6 @@
 // FNS Build Tools (vanilla mod): cached reflection for game types a mod script cannot name (Game2, VRage.Render).
 // Keen's SDK Builder compiles Scripts/ against VRage and CoreLib only, so every Game2 or render type goes through here.
+// The caches are locked: server jobs use them on the server thread while the UI thread does.
 // Lookups throw MissingMemberException naming the member when a game update moved it; callers turn that into a status.
 #nullable enable
 using System;
@@ -21,7 +22,9 @@ internal sealed class Rf
     private static readonly Rf Cache = new Rf();
 
     private readonly Dictionary<string, Type?> _types = new Dictionary<string, Type?>(StringComparer.Ordinal);
-    private readonly Dictionary<string, MemberInfo?> _members = new Dictionary<string, MemberInfo?>(StringComparer.Ordinal);
+    private readonly Dictionary<(Type, string), MemberInfo?> _members = new Dictionary<(Type, string), MemberInfo?>();
+    private readonly Dictionary<string, MethodInfo> _calls = new Dictionary<string, MethodInfo>(StringComparer.Ordinal);
+    private readonly Dictionary<Type, MethodInfo?> _toDouble = new Dictionary<Type, MethodInfo?>();
     private readonly Dictionary<Type, MethodInfo> _entityTryGet = new Dictionary<Type, MethodInfo>();
     private MethodInfo? _entityTryGetOpen;
 
@@ -33,13 +36,16 @@ internal sealed class Rf
     public static Type? TypeOrNull(string fullName, string assembly)
     {
         string key = fullName + ", " + assembly;
-        if (!Cache._types.TryGetValue(key, out Type? type))
+        lock (Cache)
         {
-            type = Type.GetType(key, false);
-            Cache._types[key] = type;
-        }
+            if (!Cache._types.TryGetValue(key, out Type? type))
+            {
+                type = Type.GetType(key, false);
+                Cache._types[key] = type;
+            }
 
-        return type;
+            return type;
+        }
     }
 
     /// <summary>A type by full name in a simple-named assembly.</summary>
@@ -49,18 +55,20 @@ internal sealed class Rf
     /// <summary>Property or field <paramref name="name"/> (any visibility, base types too), or null if missing.</summary>
     public static MemberInfo? Member(Type type, string name)
     {
-        string key = type.AssemblyQualifiedName + "::" + name;
-        if (Cache._members.TryGetValue(key, out MemberInfo? cached))
-            return cached;
-
-        MemberInfo? found = null;
-        for (Type? t = type; t != null && found == null; t = t.BaseType)
+        lock (Cache)
         {
-            found = (MemberInfo?)t.GetProperty(name, Any | BindingFlags.DeclaredOnly) ?? t.GetField(name, Any | BindingFlags.DeclaredOnly);
-        }
+            if (Cache._members.TryGetValue((type, name), out MemberInfo? cached))
+                return cached;
 
-        Cache._members[key] = found;
-        return found;
+            MemberInfo? found = null;
+            for (Type? t = type; t != null && found == null; t = t.BaseType)
+            {
+                found = (MemberInfo?)t.GetProperty(name, Any | BindingFlags.DeclaredOnly) ?? t.GetField(name, Any | BindingFlags.DeclaredOnly);
+            }
+
+            Cache._members[(type, name)] = found;
+            return found;
+        }
     }
 
     /// <summary>The value of member <paramref name="name"/> of <paramref name="target"/>; throws when it is missing.</summary>
@@ -122,7 +130,17 @@ internal sealed class Rf
     /// </summary>
     public static object? Call(object target, string name, params object?[] args)
     {
-        MethodInfo? best = null;
+        string key = target.GetType().AssemblyQualifiedName + "::" + name;
+        foreach (object? arg in args)
+            key += "|" + (arg == null ? "null" : arg.GetType().FullName);
+
+        MethodInfo? best;
+        lock (Cache)
+            Cache._calls.TryGetValue(key, out best);
+
+        if (best != null)
+            return FnsReflect.Invoke(best, target, args);
+
         // Interface methods too: explicit implementations (IGameServer.StopEntityMovement) are not found by name on the type.
         var candidates = new List<MethodInfo>(target.GetType().GetMethods(Any));
         foreach (Type iface in target.GetType().GetInterfaces())
@@ -148,7 +166,52 @@ internal sealed class Rf
         if (best == null)
             throw new MissingMemberException(target.GetType().Name, name);
 
+        lock (Cache)
+            Cache._calls[key] = best;
+
         return FnsReflect.Invoke(best, target, args);
+    }
+
+    /// <summary>True when the object's type, or a base type, has this simple name.</summary>
+    public static bool IsKind(object? value, string typeName)
+    {
+        for (Type? t = value?.GetType(); t != null; t = t.BaseType)
+            if (t.Name == typeName)
+                return true;
+
+        return false;
+    }
+
+    /// <summary>A game number (float, int, or an engine struct such as FixedPoint with a conversion to double or float) as double; 0 if none.</summary>
+    public static double Num(object? value)
+    {
+        switch (value)
+        {
+            case null: return 0;
+            case double d: return d;
+            case float f: return f;
+            case int i: return i;
+            case long l: return l;
+        }
+
+        Type type = value.GetType();
+        MethodInfo? convert;
+        lock (Cache)
+        {
+            if (!Cache._toDouble.TryGetValue(type, out convert))
+            {
+                foreach (MethodInfo m in type.GetMethods(BindingFlags.Public | BindingFlags.Static))
+                {
+                    if ((m.Name == "op_Explicit" || m.Name == "op_Implicit") && m.GetParameters()[0].ParameterType == type
+                        && (m.ReturnType == typeof(double) || (m.ReturnType == typeof(float) && convert == null)))
+                        convert = m;
+                }
+
+                Cache._toDouble[type] = convert;
+            }
+        }
+
+        return convert?.Invoke(null, new[] { value }) is { } number ? (number is float single ? single : (double)number) : 0;
     }
 
     private static bool Accepts(Type parameter, object? arg)
@@ -169,20 +232,24 @@ internal sealed class Rf
         if (entity == null)
             return null;
 
-        if (!Cache._entityTryGet.TryGetValue(type, out MethodInfo? method))
+        MethodInfo? method;
+        lock (Cache)
         {
-            if (Cache._entityTryGetOpen == null)
+            if (!Cache._entityTryGet.TryGetValue(type, out method))
             {
-                foreach (MethodInfo m in typeof(Entity).GetMethods(BindingFlags.Instance | BindingFlags.Public))
+                if (Cache._entityTryGetOpen == null)
                 {
-                    if (m.Name == "TryGet" && m.IsGenericMethodDefinition && m.GetParameters().Length == 1)
-                        Cache._entityTryGetOpen = m;
+                    foreach (MethodInfo m in typeof(Entity).GetMethods(BindingFlags.Instance | BindingFlags.Public))
+                    {
+                        if (m.Name == "TryGet" && m.IsGenericMethodDefinition && m.GetParameters().Length == 1)
+                            Cache._entityTryGetOpen = m;
+                    }
                 }
-            }
 
-            MethodInfo open = Cache._entityTryGetOpen ?? throw new MissingMemberException("Entity", "TryGet<T>(StringId)");
-            method = open.MakeGenericMethod(type);
-            Cache._entityTryGet[type] = method;
+                MethodInfo open = Cache._entityTryGetOpen ?? throw new MissingMemberException("Entity", "TryGet<T>(StringId)");
+                method = open.MakeGenericMethod(type);
+                Cache._entityTryGet[type] = method;
+            }
         }
 
         return method.Invoke(entity, new object[] { default(StringId) });
