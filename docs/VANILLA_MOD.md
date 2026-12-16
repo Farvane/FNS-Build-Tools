@@ -101,7 +101,7 @@ had missed: every real click was ignored by the blocker marks, because the HUD s
 fails if clicks would be ignored.
 
 Open: Esc held for several frames closes the radial and then also opens the game's pause menu (UI kit, `CloseOnEscape` acts
-on key down). Seen with simulated input only.
+on key down). Seen with simulated input only; the owner playtest did not report it.
 
 ### v1.1.0 windows reworked (2026-12-15, vanilla SE2 4.1.1.97, no Pulsar)
 
@@ -120,8 +120,10 @@ Two traps found here: `Rf.Num` returned 0 for a byte, so every swatch was black 
 and `() => Is<T>()` inside a generic local function gave every row the first row's answer in game, so capture
 `typeof(T)` in a local instead.
 
-Not tried by hand yet: a real mouse and keyboard on the new windows, UI scaling, and narrow (16:9) screens. The test
-screen was ultrawide.
+**Owner playtest (2026-12-15): full pass.** Vanilla launch (no Pulsar, no se-mcp) with `-loadScripts`. No errors from the
+mod in the game log.
+
+Not tried: UI scaling and narrow (16:9) screens. The test screen was ultrawide.
 
 ### v1.0.0 (2026-12-14)
 
