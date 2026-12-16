@@ -100,8 +100,8 @@ had missed: every real click was ignored by the blocker marks, because the HUD s
 `AllowsInputBelowUI = false`. The check now uses `NeedsGeneralUIInput` (false on the HUD, true in menus), and the self-test
 fails if clicks would be ignored.
 
-Open: Esc held for several frames closes the radial and then also opens the game's pause menu (UI kit, `CloseOnEscape` acts
-on key down). Seen with simulated input only; the owner playtest did not report it.
+Closed: with simulated input, Esc held for several frames closed the radial and then also opened the pause menu. With a
+real keyboard it does not: Esc only closes the window or radial (owner, 2026-12-15). No change made.
 
 ### v1.1.0 windows reworked (2026-12-15, vanilla SE2 4.1.1.97, no Pulsar)
 
