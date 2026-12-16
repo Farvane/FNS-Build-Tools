@@ -615,22 +615,25 @@ through a cell center. Both are exact. SE2 grid cells are 0.25 m.
 
 ## Vanilla mod (needs -loadScripts)
 
-**FNS Build Tools** is the core of this plugin as a scripted Space Engineers 2 mod: no Pulsar needed. It is
+**FNS Build Tools** is this plugin, with the same tools, as a scripted Space Engineers 2 mod: no Pulsar needed. It is
 **script-only**: SE2 runs mod scripts only when started with the `-loadScripts` launch option (Steam > Space
-Engineers 2 > Properties > Launch options). Without it the mod does nothing. Validated on SE2 4.1.1.97 (mod v1.0.0).
+Engineers 2 > Properties > Launch options). Without it the mod does nothing. Validated on SE2 4.1.1.97 (mod v1.1.0).
 
 ### Use
 
 **Ctrl+Alt+F3** opens the FNS radial (the plugin's chord: the mod stays idle while the plugin is loaded):
 
-- **Symmetry:** all axes, X, Y or Z to the CoG; all axes or corridor to the CoR; clear; plane presets (screen).
-- **Measure:** mark A / B, midpoint to symmetry, clear width here, centreline readout, clear marks.
-- **Grid:** grid info (screen, with thrust balance), Home Grid (CoG or CoM), Return, freeze / release, release all.
+- **Symmetry:** all axes, X, Y or Z to the grid center; all axes or corridor to the room center; clear; plane presets (window).
+- **Measure:** mark A / B, midpoint to symmetry, clear width here, centerline readout, clear marks, blocker marks (what stops a placement).
+- **Grid:** grid info (window, with thrust balance and the block and component list), Home (by grid center or center of
+  mass), Return, freeze / release, release all.
 - **Nudge:** the plane you face, ±½ cell or ±1 cell.
-- **Inspect:** conveyor view, section view (flip, cut / slab, move the cut), asymmetry finder, overlay off.
+- **Inspect:** the Inspect window (preflight check, every view, snapshots), and the common views: conveyor view and trace,
+  section view, split preview, leak finder, asymmetry finder, view off. A color key on screen explains the running view.
+- **Edit:** the Edit window (find blocks, repaint, match to a palette, fix asymmetry; changes can be undone) and the naming tools.
 - **View:** front, back, left, right, top, bottom, back from view.
 - **Lighting:** with FNS Studio Lighting (plugin or mod) running.
-- **Settings:** hotkey, ghost opacity, Home Grid clearance check, debug logging.
+- **Settings:** hotkeys, see-through blocks, Home Grid clearance check, debug logging.
 
 Tools act on the grid under the crosshair, with or without a block equipped, and outlines and labels show with empty
 hands too. Home Grid, Return, the views and Freeze follow the same rules as the plugin (see
@@ -638,11 +641,10 @@ hands too. Home Grid, Return, the views and Freeze follow the same rules as the 
 Settings live in `%AppData%\SpaceEngineers2\FNS\BuildTools\settings.json`; `PlanePresets` and `GhostOpacity` keep
 the plugin's format.
 
-### What the mod does not have (plugin only)
+### How the mod differs from the plugin
 
-Naming and first-person selection, repaint and snap to palette, fix asymmetry, placement blocker marks, preflight,
-split preview, weak points, leak finder, trace, find blocks, construction, exhaust, turret arcs, rooms, engineer access,
-snapshot diff, conveyor port problem marks, the legacy hotkeys, and the asymmetry finder's left/right counterpart rule.
+Every tool is in the mod. It has one hotkey for the radial and one for selecting blocks to name, instead of a hotkey per
+action, and placement blocker marks react to the left mouse button only.
 Freeze is kept by re-freezing once a second (the plugin blocks the game's anchoring test with Harmony). See
 [docs/VANILLA_MOD.md](docs/VANILLA_MOD.md) for the parity table and tests. Multiplayer has not been validated.
 

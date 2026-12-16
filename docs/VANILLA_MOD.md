@@ -34,7 +34,7 @@ Everything the plugin does is in the mod, with the differences listed. "Same mat
 | Fix asymmetry: plan, apply, undo, check mirror rules | yes | v1.1.0 | also skips planned blocks that overlap each other |
 | Find blocks, repaint, snap to palette, undo | yes | v1.1.0 | presets come from the vanilla Paint Gun Color Picker mod |
 | Snapshot and diff | yes | v1.1.0 | own folder; same file format |
-| Grid stats, resource budget, preflight | yes | v1.1.0 | stats are copied by hand (Ctrl+A, Ctrl+C) |
+| Grid stats, resource budget, preflight | yes | v1.1.0 | none |
 | Batch naming | yes | v1.1.0 | selection key instead of F |
 | Placement blocker marks | yes | v1.1.0 | left mouse button only |
 | Hotkey per action | yes | no | menu-first by FNS UI standards: one chord |

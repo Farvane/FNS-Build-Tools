@@ -1,6 +1,6 @@
 {
   "format": "FNS-VRAGE3-source-snapshot-v1",
-  "status": "v1.1.0 full plugin parity with reworked windows (Inspect and Edit); vanilla self-test 45 pass, 0 fail, 1 skip (2026-12-15); owner playtest pending; Workshop still v1.0.0",
+  "status": "v1.1.0 on the Workshop (3856152913, Public, 2026-12-15); full plugin parity with reworked windows; owner playtest passed in vanilla SE2 4.1.1.97",
   "source_archive": "source-assets.zip",
   "excluded": [
     "ModProject.modhub-metadata (local/Workshop metadata)"
@@ -32,8 +32,8 @@
       "location": "snapshot"
     },
     "FNSWorkshop.ledger.json": {
-      "bytes": 4608,
-      "sha256": "9e9b034e358d33863870a7af3ad3e5a00cb17511cc524c353e1e27b477a5a720",
+      "bytes": 13046,
+      "sha256": "1864575de7ada37843ef75eab1ade53e673362ba36e7d51dd4de5ab4e9f2458a",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BlockerTool.cs": {

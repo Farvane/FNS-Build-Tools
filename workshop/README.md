@@ -10,7 +10,8 @@ project has no Mod Hub metadata, so pass these every time:
 - preview: `workshop/thumbnail.jpg` (1920 x 1080, A2 layout: two Command Bay stations with OPC Orange seats inside the measure tool's green A and
   blue B boxes, the tape, an orange clearance and a symmetry plane; badge "REQUIRES -LOADSCRIPTS";
   `thumbnail-recipe.json` re-renders it with `workshop_thumbnail`)
-- version: `1.0.0`; change note: "First release: scripted vanilla version of the Build Tools plugin (core tools)."
+- version: the mod's version (`BuildToolsApp.Version`), with a change note; each upload is recorded in
+  `vrage3-project/FNSWorkshop.ledger.json`
 
-State (2026-12-14): uploaded as Workshop item 3856152913, Private (https://steamcommunity.com/sharedfiles/filedetails/?id=3856152913), with the function thumbnail.
+State (2026-12-15): v1.1.0 on Workshop item 3856152913, Public (https://steamcommunity.com/sharedfiles/filedetails/?id=3856152913), with the function thumbnail.
 Later uploads update this item (workshop_publish reads FNSWorkshop.ledger.json) and keep the visibility set on Steam.
