@@ -32,8 +32,8 @@
       "location": "snapshot"
     },
     "FNSWorkshop.ledger.json": {
-      "bytes": 13046,
-      "sha256": "1864575de7ada37843ef75eab1ade53e673362ba36e7d51dd4de5ab4e9f2458a",
+      "bytes": 21390,
+      "sha256": "8eb3d393c2cc46ce9c725a3656b338f05a855d67d5aa7a68a618a5ff22c75682",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/BlockerTool.cs": {

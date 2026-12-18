@@ -13,5 +13,5 @@ project has no Mod Hub metadata, so pass these every time:
 - version: the mod's version (`BuildToolsApp.Version`), with a change note; each upload is recorded in
   `vrage3-project/FNSWorkshop.ledger.json`
 
-State (2026-12-15): v1.1.0 on Workshop item 3856152913, Public (https://steamcommunity.com/sharedfiles/filedetails/?id=3856152913), with the function thumbnail.
+State (2026-12-17): v1.1.1 (mod UI kit 0.4.0: world changes without a game restart) on Workshop item 3856152913, Public (https://steamcommunity.com/sharedfiles/filedetails/?id=3856152913), with the function thumbnail.
 Later uploads update this item (workshop_publish reads FNSWorkshop.ledger.json) and keep the visibility set on Steam.
