@@ -17,7 +17,7 @@ namespace Farvane.BuildTools.Mod;
 public sealed class BuildToolsApp : IFnsModUiApp
 {
     /// <summary>Mod version (tags mod-vX.Y.Z).</summary>
-    public const string Version = "1.1.0";
+    public const string Version = "1.1.1";
 
     /// <summary>The SE2 build this release was checked on.</summary>
     public const string ValidatedBuild = "4.1.1.97";

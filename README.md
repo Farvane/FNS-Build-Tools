@@ -617,7 +617,7 @@ through a cell center. Both are exact. SE2 grid cells are 0.25 m.
 
 **FNS Build Tools** is this plugin, with the same tools, as a scripted Space Engineers 2 mod: no Pulsar needed. It is
 **script-only**: SE2 runs mod scripts only when started with the `-loadScripts` launch option (Steam > Space
-Engineers 2 > Properties > Launch options). Without it the mod does nothing. Validated on SE2 4.1.1.97 (mod v1.1.0).
+Engineers 2 > Properties > Launch options). Without it the mod does nothing. Validated on SE2 4.1.1.97 (mod v1.1.1).
 
 ### Use
 

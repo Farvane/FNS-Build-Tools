@@ -98,7 +98,7 @@
     },
     "Scripts/Client/BuildTools/BuildToolsApp.cs": {
       "bytes": 19672,
-      "sha256": "c02ebaa14d6f4405f86154dcfeda57982d5c9e3b75857f5eaaeccfa19ce361ca",
+      "sha256": "4448cd9469b98ff37b557f966646294a7a99043a89ddd002a1863e64d34a5900",
       "location": "snapshot"
     },
     "Scripts/Client/BuildTools/FixTool.cs": {
