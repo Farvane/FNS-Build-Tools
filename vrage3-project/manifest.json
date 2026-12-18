@@ -1,6 +1,6 @@
 {
   "format": "FNS-VRAGE3-source-snapshot-v1",
-  "status": "v1.1.0 on the Workshop (3856152913, Public, 2026-12-15); full plugin parity with reworked windows; owner playtest passed in vanilla SE2 4.1.1.97",
+  "status": "Captured by FNS Dev MCP mod_snapshot",
   "source_archive": "source-assets.zip",
   "excluded": [
     "ModProject.modhub-metadata (local/Workshop metadata)"
@@ -332,8 +332,8 @@
       "location": "snapshot"
     },
     "Scripts/Client/FnsModUi/FnsModUi.kit.json": {
-      "bytes": 825,
-      "sha256": "859efa99b625ba6b59c4ea150b32405931ea4b4479e44981d1490f81d529f23b",
+      "bytes": 914,
+      "sha256": "cec70df22bb6902a72d0599f76efabb119cdef1113d2b7eb0e15678ab03e2e3b",
       "location": "snapshot"
     },
     "Scripts/Client/FnsModUi/FnsRadial.cs": {
@@ -346,14 +346,19 @@
       "sha256": "367402386ff03fc8905ca1ed4c8e2a109e71be8d2d85e4f4d517536db637e6fd",
       "location": "snapshot"
     },
+    "Scripts/Client/FnsModUi/FnsReload.cs": {
+      "bytes": 5517,
+      "sha256": "c28682f96e51790bc9d4b7366773b443d3aa02506ce18a9139499a07937237a3",
+      "location": "snapshot"
+    },
     "Scripts/Client/FnsModUi/FnsScreen.cs": {
       "bytes": 8681,
       "sha256": "4a8be90e4a4b05821bcf147f17b2e026916b75c53776e0718a31b87fa68efc88",
       "location": "snapshot"
     },
     "Scripts/Client/FnsModUi/FnsUi.cs": {
-      "bytes": 7878,
-      "sha256": "44db291523894479088ef58cc321d71c66921fc60c6938258a02088148a8cece",
+      "bytes": 7916,
+      "sha256": "dfb3fcdd1c407cdfe2ce6ca0f00ed49dcd4373715c3613c508fd44aa8c0624b9",
       "location": "snapshot"
     }
   },
